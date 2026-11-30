@@ -169,8 +169,8 @@ func TestValidateTemplateDirSemverSatisfies(t *testing.T) {
 		"wildcard patch": {
 			template: `{{#semverSatisfies _meta.agent.version "9.4.x"}}foo{{/semverSatisfies}}`,
 		},
-		"subexpression": {
-			template: `{{#if (semverSatisfies _meta.agent.version ">=9.5.0")}}foo{{/if}}`,
+		"nested block": {
+			template: `{{#if condition}}{{#semverSatisfies _meta.agent.version ">=9.5.0"}}foo{{/semverSatisfies}}{{/if}}`,
 		},
 		"caret patch": {
 			template:      `{{#semverSatisfies _meta.agent.version "^9.4.4"}}foo{{/semverSatisfies}}`,
@@ -196,9 +196,21 @@ func TestValidateTemplateDirSemverSatisfies(t *testing.T) {
 			template:      `{{#semverSatisfies _meta.agent.version ">=9.4.0 <9.5.0-0"}}foo{{/semverSatisfies}}`,
 			errorContains: `uses a prerelease version (9.5.0-0)`,
 		},
-		"patch in nested subexpression": {
-			template:      `{{#if condition}}{{#unless (semverSatisfies _meta.agent.version ">=9.4.1")}}foo{{/unless}}{{/if}}`,
+		"patch in nested block": {
+			template:      `{{#if condition}}{{#semverSatisfies _meta.agent.version ">=9.4.1"}}foo{{/semverSatisfies}}{{/if}}`,
 			errorContains: `uses a patch-level version (9.4.1)`,
+		},
+		"subexpression": {
+			template:      `{{#if (semverSatisfies _meta.agent.version ">=9.5.0")}}foo{{/if}}`,
+			errorContains: `semverSatisfies must be used as a block helper`,
+		},
+		"nested subexpression": {
+			template:      `{{#if condition}}{{#unless (semverSatisfies _meta.agent.version ">=9.5.0")}}foo{{/unless}}{{/if}}`,
+			errorContains: `semverSatisfies must be used as a block helper`,
+		},
+		"inline": {
+			template:      `{{semverSatisfies _meta.agent.version ">=9.5.0"}}`,
+			errorContains: `semverSatisfies must be used as a block helper`,
 		},
 		"invalid constraint": {
 			template:      `{{#semverSatisfies _meta.agent.version "not a version"}}foo{{/semverSatisfies}}`,

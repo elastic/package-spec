@@ -160,7 +160,12 @@ func validateSemverSatisfies(program *ast.Program) []error {
 	return errs
 }
 
-func validateSemverSatisfiesCall(call *ast.Expression) error {
+func validateSemverSatisfiesCall(call helperCall) error {
+	// Fleet's helper renders its block or its {{else}} branch, so it fails at
+	// policy compilation time when called inline or as a subexpression.
+	if !call.block {
+		return fmt.Errorf("%s must be used as a block helper ({{#%s %s \"<constraint>\"}}...{{else}}...{{/%s}}), not inline or as a subexpression", semverSatisfiesHelper, semverSatisfiesHelper, agentVersionVariable, semverSatisfiesHelper)
+	}
 	if len(call.Params) != 2 {
 		return fmt.Errorf("expected 2 arguments (%s and a version constraint), found %d", agentVersionVariable, len(call.Params))
 	}
@@ -208,11 +213,30 @@ func argumentSource(node ast.Node) string {
 	}
 }
 
-// findHelperCalls returns the expressions in the template that call the given helper,
-// both as blocks ({{#helper ...}}) and as subexpressions ((helper ...)).
-func findHelperCalls(node ast.Node, helper string) []*ast.Expression {
-	var calls []*ast.Expression
+// helperCall is a call to a helper found in a template. block is true when the
+// call opens a block ({{#helper ...}}), and false when it is inline ({{helper ...}})
+// or a subexpression ((helper ...)).
+type helperCall struct {
+	*ast.Expression
+	block bool
+}
+
+// findHelperCalls returns the calls to the given helper in the template, at any nesting depth.
+func findHelperCalls(node ast.Node, helper string) []helperCall {
+	var calls []helperCall
 	var walk func(node ast.Node)
+	visitExpression := func(expr *ast.Expression, block bool) {
+		if expr == nil {
+			return
+		}
+		if expr.HelperName() == helper {
+			calls = append(calls, helperCall{Expression: expr, block: block})
+		}
+		for _, param := range expr.Params {
+			walk(param)
+		}
+		walk(expr.Hash)
+	}
 	walk = func(node ast.Node) {
 		switch n := node.(type) {
 		case *ast.Program:
@@ -225,7 +249,7 @@ func findHelperCalls(node ast.Node, helper string) []*ast.Expression {
 		case *ast.MustacheStatement:
 			walk(n.Expression)
 		case *ast.BlockStatement:
-			walk(n.Expression)
+			visitExpression(n.Expression, true)
 			walk(n.Program)
 			walk(n.Inverse)
 		case *ast.PartialStatement:
@@ -243,16 +267,7 @@ func findHelperCalls(node ast.Node, helper string) []*ast.Expression {
 				walk(pair.Val)
 			}
 		case *ast.Expression:
-			if n == nil {
-				return
-			}
-			if n.HelperName() == helper {
-				calls = append(calls, n)
-			}
-			for _, param := range n.Params {
-				walk(param)
-			}
-			walk(n.Hash)
+			visitExpression(n, false)
 		}
 	}
 	walk(node)
