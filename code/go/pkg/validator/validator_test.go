@@ -1866,86 +1866,81 @@ func TestBuildModeValidation(t *testing.T) {
 // elastic-package has copied it from the parent group directory into each member
 // package, which is why the file is declared with validationMode: build.
 //
-// Every fixture runs in all three modes. In source mode the build-only gate rejects
-// the file before its contents are read, so the expected error is always the same.
-// Legacy mode is never mode-gated, so it accepts the file and checks its contents
-// just like build mode does. That is the gap legacy leaves, not the wanted behaviour.
-// Semantic rules are mode-gated as usual, so errors raised by a build-only rule are
-// listed separately and expected in build mode alone.
+// Build mode checks the contents of the file and the build-only semantic rules.
+// The source and legacy cases only cover how the build-only gate behaves.
 func TestGroupFile(t *testing.T) {
-	basePath := filepath.Join("..", "..", "..", "..", "test", "packages")
-	sourceErrContains := []string{`group.yml": build-only file is not allowed in source packages`}
+	basePath := filepath.Join("..", "..", "..", "..", "test", "built_packages")
 
-	tests := map[string]struct {
-		// contentsErrContains lists the group.spec.yml errors expected whenever the
-		// file is read, which is build mode and legacy mode. Empty when it is valid.
-		contentsErrContains []string
-		// buildOnlyErrContains lists errors from build-mode semantic rules, which
-		// neither source mode nor legacy mode runs.
-		buildOnlyErrContains []string
-	}{
+	assertValidation := func(t *testing.T, mode Mode, packageName string, expectedErrContains []string) {
+		t.Helper()
+		v, err := New(mode)
+		require.NoError(t, err)
+		err = v.ValidateFromPath(filepath.Join(basePath, packageName))
+		if len(expectedErrContains) == 0 {
+			require.NoError(t, err)
+			return
+		}
+		require.Error(t, err)
+		for _, expectedError := range expectedErrContains {
+			require.ErrorContains(t, err, expectedError)
+		}
+	}
+
+	buildTests := map[string][]string{
 		// A valid group.yml in a built package of each type.
-		"good_built_group":         {},
-		"good_built_input_group":   {},
-		"good_built_content_group": {},
+		"good_built_group":         nil,
+		"good_built_input_group":   nil,
+		"good_built_content_group": nil,
 		// Each type gets a negative case too: the "good" fixtures alone would still
 		// pass for integration and input, which allow additional contents.
 		"bad_built_group": {
-			contentsErrContains: []string{
-				"title is required",
-				"Additional property unknown_key is not allowed",
-				// The icon file exists, so only the img folder pattern can reject it.
-				`field icon: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
-			},
+			"title is required",
+			"Additional property unknown_key is not allowed",
+			// The icon file exists, so only the img folder pattern can reject it.
+			`field icon: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
 		},
 		"bad_built_input_group": {
-			contentsErrContains: []string{
-				"title is required",
-				"Additional property unknown_key is not allowed",
-				// The icon points at an existing directory under img. format
-				// relative-path only checks that the target exists, so the image
-				// extension in the pattern is what rejects it.
-				`field icon: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
-			},
+			"title is required",
+			"Additional property unknown_key is not allowed",
+			// The icon points at an existing directory under img. format
+			// relative-path only checks that the target exists, so the image
+			// extension in the pattern is what rejects it.
+			`field icon: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
 		},
 		"bad_built_content_group": {
-			contentsErrContains: []string{
-				"title is required",
-				"Additional property unknown_key is not allowed",
-			},
-			// The fixture carries a group.yml without declaring a group, which only
-			// ValidateGroupFileRequiresGroupField catches, and only in build mode.
-			buildOnlyErrContains: []string{
-				`does not define the group it belongs to in the manifest`,
-			},
+			"title is required",
+			"Additional property unknown_key is not allowed",
+			// The fixture carries a group.yml without declaring a group, which
+			// ValidateGroupFileRequiresGroupField rejects.
+			`does not define the group it belongs to in the manifest`,
 		},
 	}
-
-	for packageName, testCase := range tests {
-		for _, mode := range []Mode{BuildMode, SourceMode, LegacyMode} {
-			expectedErrContains := testCase.contentsErrContains
-			if mode == BuildMode {
-				expectedErrContains = append(expectedErrContains, testCase.buildOnlyErrContains...)
-			}
-			if mode == SourceMode {
-				expectedErrContains = sourceErrContains
-			}
-			t.Run(packageName+"/"+string(mode), func(t *testing.T) {
-				t.Parallel()
-				v, err := New(mode)
-				require.NoError(t, err)
-				err = v.ValidateFromPath(filepath.Join(basePath, packageName))
-				if len(expectedErrContains) == 0 {
-					require.NoError(t, err)
-					return
-				}
-				require.Error(t, err)
-				for _, expectedError := range expectedErrContains {
-					require.ErrorContains(t, err, expectedError)
-				}
-			})
-		}
+	for packageName, expectedErrContains := range buildTests {
+		t.Run(packageName+"/"+string(BuildMode), func(t *testing.T) {
+			t.Parallel()
+			assertValidation(t, BuildMode, packageName, expectedErrContains)
+		})
 	}
+
+	// A built package linted as if it were source must have its group.yml rejected.
+	// Each package type declares group.yml in its own spec.yml, hence one case per
+	// type. The gate rejects the file before reading it, so the bad fixtures would
+	// only repeat the same error.
+	sourceErrContains := []string{`group.yml": build-only file is not allowed in source packages`}
+	for _, packageName := range []string{"good_built_group", "good_built_input_group", "good_built_content_group"} {
+		t.Run(packageName+"/"+string(SourceMode), func(t *testing.T) {
+			t.Parallel()
+			assertValidation(t, SourceMode, packageName, sourceErrContains)
+		})
+	}
+
+	// Legacy mode is never mode-gated, so it accepts group.yml whether or not the
+	// package is built. That is the gap legacy leaves, not the wanted behaviour;
+	// this case only records it.
+	t.Run("good_built_group/"+string(LegacyMode), func(t *testing.T) {
+		t.Parallel()
+		assertValidation(t, LegacyMode, "good_built_group", nil)
+	})
 }
 
 // TestSourceMode_BadEmbeddedEcs verifies that ValidateNoEmbeddedEcsInDynamicTemplates
