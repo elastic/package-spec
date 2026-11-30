@@ -20,7 +20,7 @@
     - description: Add optional top-level `schema` field (`ecs`, `otel`) to integration, input, and content package manifests to declare the data schema the package produces.
       type: enhancement
       link: https://github.com/elastic/package-spec/pull/1306
-    - description: Validate `semverSatisfies` conditions in input and stream templates. Require the block helper form, reject patch-level and prerelease versions, and require `_meta.agent.version` as the first argument and a valid semver range as the second. This error cannot be excluded.
+    - description: Validate `semverSatisfies` block helpers in input and stream templates against `_meta.agent.version` and a valid semver range.
       type: enhancement
       link: https://github.com/elastic/package-spec/issues/1226
 - version: 3.7.1
