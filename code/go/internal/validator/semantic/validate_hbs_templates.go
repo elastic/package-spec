@@ -113,7 +113,7 @@ func validateHandlebarsTemplate(fsys fspath.FS, dir, entryName string) specerror
 	}
 	var errs specerrors.ValidationErrors
 	for _, err := range validateSemverSatisfies(program) {
-		errs = append(errs, specerrors.NewStructuredErrorf("%w: file \"%s\": %w", errInvalidSemverSatisfies, filePath, err))
+		errs = append(errs, specerrors.NewStructuredErrorf("%w: error validating %s: %w", errInvalidSemverSatisfies, filePath, err))
 	}
 	return errs
 }

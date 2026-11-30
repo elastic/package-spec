@@ -1506,7 +1506,7 @@ func TestValidateHandlebarsFiles(t *testing.T) {
 		"bad_input_hbs":                    "invalid handlebars template: error validating agent/input/input.yml.hbs: Parse error on line 10:\nExpecting OpenEndBlock, got: 'EOF'",
 		"bad_integration_hbs":              "invalid handlebars template: error validating data_stream/foo/agent/stream/filestream.yml.hbs: Parse error on line 43:\nExpecting OpenEndBlock, got: 'EOF'",
 		"bad_integration_hbs_linked":       "invalid handlebars template: error validating ../bad_integration_hbs/data_stream/foo/agent/stream/filestream.yml.hbs: Parse error on line 43:\nExpecting OpenEndBlock, got: 'EOF'",
-		"bad_integration_hbs_semver_patch": `invalid semverSatisfies condition: file "data_stream/foo/agent/stream/filestream.yml.hbs": line 5: version constraint "^9.4.4" uses a patch-level version (9.4.4); Fleet evaluates _meta.agent.version as <major>.<minor>.0, so use a major.minor boundary (e.g. ">=9.5.0" instead of ">=9.4.4")`,
+		"bad_integration_hbs_semver_patch": `invalid semverSatisfies condition: error validating data_stream/foo/agent/stream/filestream.yml.hbs: line 5: version constraint "^9.4.4" uses a patch-level version (9.4.4); Fleet evaluates _meta.agent.version as <major>.<minor>.0, so use a major.minor boundary (e.g. ">=9.5.0" instead of ">=9.4.4")`,
 	}
 
 	for pkgName, expectedErrorMessage := range tests {

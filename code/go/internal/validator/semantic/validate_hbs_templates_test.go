@@ -232,7 +232,7 @@ func TestValidateTemplateDirSemverSatisfies(t *testing.T) {
 			}
 			require.Len(t, errs, 1)
 			assert.ErrorIs(t, errs[0], errInvalidSemverSatisfies)
-			assert.Contains(t, errs[0].Error(), `invalid semverSatisfies condition: file "agent/input/input.yml.hbs": line 1: `)
+			assert.Contains(t, errs[0].Error(), `invalid semverSatisfies condition: error validating agent/input/input.yml.hbs: line 1: `)
 			assert.Contains(t, errs[0].Error(), tc.errorContains)
 		})
 	}
