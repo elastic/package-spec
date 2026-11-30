@@ -32,7 +32,9 @@ var (
 	errInvalidSemverSatisfies    = errors.New("invalid semverSatisfies condition")
 
 	// semverConstraintVersionPattern matches the version tokens of a semver constraint,
-	// capturing the patch and the prerelease suffix.
+	// capturing the patch and the prerelease suffix. semver.Constraints does not expose
+	// the versions it parses, so constraints are first validated with semver.NewConstraint
+	// and then scanned with this pattern.
 	semverConstraintVersionPattern = regexp.MustCompile(`v?\d+(?:\.(?:\d+|[xX*]))?(?:\.(\d+|[xX*]))?(-[0-9A-Za-z.-]+)?`)
 )
 
@@ -175,6 +177,9 @@ func validateSemverSatisfiesCall(call *ast.Expression) error {
 	}
 	for _, match := range semverConstraintVersionPattern.FindAllStringSubmatch(constraint, -1) {
 		patch, prerelease := match[1], match[2]
+		// Prerelease bounds are rejected even when they are no-ops (e.g. "<9.5.0-0"):
+		// Fleet never passes a prerelease version, and some of them change which
+		// major.minor versions match (">9.4.0-rc1" matches 9.4).
 		if prerelease != "" {
 			return fmt.Errorf("version constraint %q uses a prerelease version (%s); Fleet evaluates %s as <major>.<minor>.0, so use a major.minor boundary (e.g. \">=9.5.0\")", constraint, match[0], agentVersionVariable)
 		}
@@ -241,7 +246,7 @@ func findHelperCalls(node ast.Node, helper string) []*ast.Expression {
 			if n == nil {
 				return
 			}
-			if helperPath, ok := n.Path.(*ast.PathExpression); ok && helperPath.Original == helper {
+			if n.HelperName() == helper {
 				calls = append(calls, n)
 			}
 			for _, param := range n.Params {

@@ -192,6 +192,10 @@ func TestValidateTemplateDirSemverSatisfies(t *testing.T) {
 			template:      `{{#semverSatisfies _meta.agent.version ">=9.5.0-SNAPSHOT"}}foo{{/semverSatisfies}}`,
 			errorContains: `uses a prerelease version (9.5.0-SNAPSHOT)`,
 		},
+		"prerelease lower bound idiom": {
+			template:      `{{#semverSatisfies _meta.agent.version ">=9.4.0 <9.5.0-0"}}foo{{/semverSatisfies}}`,
+			errorContains: `uses a prerelease version (9.5.0-0)`,
+		},
 		"patch in nested subexpression": {
 			template:      `{{#if condition}}{{#unless (semverSatisfies _meta.agent.version ">=9.4.1")}}foo{{/unless}}{{/if}}`,
 			errorContains: `uses a patch-level version (9.4.1)`,
