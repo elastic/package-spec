@@ -39,6 +39,19 @@ func TestValidateGroupDirectory(t *testing.T) {
 				`field type: type must be one of the following: "integration", "input", "content"`,
 			},
 		},
+		// The group.yml in the group directory is validated against the same schema
+		// as the copy that lands in each built package.
+		"bad_group_file": {
+			expectedErrContains: []string{
+				"field (root): title is required",
+				"field (root): Additional property unknown_key is not allowed",
+				"field icons.0.src: relative path is invalid",
+				`field icons.0.src: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
+				"field icons.1: src is required",
+				// Right shape and right folder, but the file is not there.
+				"field icons.2.src: relative path is invalid",
+			},
+		},
 		"bad_group_extra_content": {
 			expectedErrContains: []string{"item [README.md] is not allowed in folder"},
 		},
