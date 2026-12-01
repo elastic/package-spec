@@ -212,6 +212,28 @@ func TestValidateTemplateDirSemverSatisfies(t *testing.T) {
 			template:      `{{semverSatisfies _meta.agent.version ">=9.5.0"}}`,
 			errorContains: `semverSatisfies must be used as a block helper`,
 		},
+		"comma separated comparators": {
+			template:      `{{#semverSatisfies _meta.agent.version ">=9.4.0, <9.5.0"}}foo{{/semverSatisfies}}`,
+			errorContains: `version constraint ">=9.4.0, <9.5.0" uses ",", which Fleet does not support in semver ranges`,
+		},
+		"not equal": {
+			template:      `{{#semverSatisfies _meta.agent.version "!=9.4.0"}}foo{{/semverSatisfies}}`,
+			errorContains: `uses "!=", which Fleet does not support in semver ranges`,
+		},
+		"reversed greater or equal": {
+			template:      `{{#semverSatisfies _meta.agent.version "=>9.4.0"}}foo{{/semverSatisfies}}`,
+			errorContains: `uses "=>", which Fleet does not support in semver ranges; use ">=" instead`,
+		},
+		"reversed less or equal": {
+			template:      `{{#semverSatisfies _meta.agent.version "=<9.5.0"}}foo{{/semverSatisfies}}`,
+			errorContains: `uses "=<", which Fleet does not support in semver ranges; use "<=" instead`,
+		},
+		"space separated comparators": {
+			template: `{{#semverSatisfies _meta.agent.version ">=9.4.0 <9.5.0"}}foo{{/semverSatisfies}}`,
+		},
+		"less or equal": {
+			template: `{{#semverSatisfies _meta.agent.version "<=9.5.0"}}foo{{/semverSatisfies}}`,
+		},
 		"invalid constraint": {
 			template:      `{{#semverSatisfies _meta.agent.version "not a version"}}foo{{/semverSatisfies}}`,
 			errorContains: `version constraint "not a version" is not valid`,

@@ -12,6 +12,7 @@ import (
 	"path"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/aymerick/raymond/ast"
@@ -36,6 +37,19 @@ var (
 	// the versions it parses, so constraints are first validated with semver.NewConstraint
 	// and then scanned with this pattern.
 	semverConstraintVersionPattern = regexp.MustCompile(`v?\d+(?:\.(?:\d+|[xX*]))?(?:\.(\d+|[xX*]))?(-[0-9A-Za-z.-]+)?`)
+
+	// fleetUnsupportedConstraintSyntax lists syntax accepted by Masterminds/semver but
+	// not by node-semver, which Fleet uses to evaluate the helper. node-semver treats
+	// ranges using it as invalid, so they never match any version.
+	fleetUnsupportedConstraintSyntax = []struct {
+		token string
+		hint  string
+	}{
+		{",", `separate comparators with a space instead (e.g. ">=9.4.0 <9.5.0")`},
+		{"!=", `use "<" and ">" joined with "||" instead (e.g. "<9.4.0 || >=9.5.0")`},
+		{"=>", `use ">=" instead`},
+		{"=<", `use "<=" instead`},
+	}
 )
 
 // ValidateStaticHandlebarsFiles validates all Handlebars (.hbs) files in the package filesystem.
@@ -179,6 +193,11 @@ func validateSemverSatisfiesCall(call helperCall) error {
 	constraint := literal.Value
 	if _, err := semver.NewConstraint(constraint); err != nil {
 		return fmt.Errorf("version constraint %q is not valid: %w", constraint, err)
+	}
+	for _, syntax := range fleetUnsupportedConstraintSyntax {
+		if strings.Contains(constraint, syntax.token) {
+			return fmt.Errorf("version constraint %q uses %q, which Fleet does not support in semver ranges; %s", constraint, syntax.token, syntax.hint)
+		}
 	}
 	for _, match := range semverConstraintVersionPattern.FindAllStringSubmatch(constraint, -1) {
 		patch, prerelease := match[1], match[2]
