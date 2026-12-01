@@ -19,11 +19,11 @@ import (
 // ValidateGroupDirectory validates the group directory at the given path.
 //
 // A group directory holds the shared definition of a group of packages: a
-// group.yml file, an img folder with its icon, and one directory per member
+// group.yml file, an img folder with its icons, and one directory per member
 // package. It is not a package: it is never built, published or installed, so it
 // has no manifest and no format_version, and is always validated against the
 // current version of the spec. At build time elastic-package copies group.yml
-// and its icon into each member package instead.
+// and its icons into each member package instead.
 //
 // Member packages are only checked far enough to confirm they are packages of a
 // type that can belong to a group. Validating a member in full means validating

@@ -7,7 +7,7 @@
 ##
 ## A group is not a package type. It is never built, published or installed, and
 ## the registry never sees the directory itself: at build time elastic-package
-## copies group.yml and its icon into each member package instead. This spec is
+## copies group.yml and its icons into each member package instead. This spec is
 ## therefore not reachable through the package validation entrypoints, only
 ## through ValidateGroupDirectory.
 ##
@@ -30,7 +30,7 @@ spec:
     contents:
       - description: Image file used by the group
         type: file
-        # Keep these extensions in sync with the icon pattern in
+        # Keep these extensions in sync with the icons[].src pattern in
         # ../integration/group.spec.yml, which restricts what group.yml may point at.
         pattern: '^.+\.(png|svg|jpg|jpeg)$'
         required: false
