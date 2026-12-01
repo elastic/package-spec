@@ -1,1 +1,7 @@
----
+paths:
+{{#each paths}}
+  - {{this}}
+{{/each}}
+{{#semverSatisfies _meta.agent.version "^9.5.0"}}
+prospector.scanner.fingerprint.enabled: true
+{{/semverSatisfies}}

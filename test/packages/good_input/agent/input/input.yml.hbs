@@ -7,3 +7,8 @@ hosts:
 driver: {{driver}}
 sql_query: {{sql_query}}
 sql_response_format: {{sql_response_format}}
+{{#semverSatisfies _meta.agent.version ">=9.4.0 <10.0.0 || ^10.1"}}
+sql_query_timeout: 30s
+{{else}}
+timeout: 30s
+{{/semverSatisfies}}
