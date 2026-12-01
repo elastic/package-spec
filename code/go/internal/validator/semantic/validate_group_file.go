@@ -39,7 +39,7 @@ func ValidateGroupFileRequiresGroupField(fsys fspath.FS) specerrors.ValidationEr
 			return nil
 		}
 		return specerrors.ValidationErrors{
-			specerrors.NewStructuredErrorf("reading %q: %w", fsys.Path(groupDefinitionFile), err),
+			specerrors.NewStructuredErrorf("file \"%s\" is invalid: failed to read file: %w", fsys.Path(groupDefinitionFile), err),
 		}
 	}
 
@@ -47,7 +47,7 @@ func ValidateGroupFileRequiresGroupField(fsys fspath.FS) specerrors.ValidationEr
 	data, err := fs.ReadFile(fsys, manifestRelPath)
 	if err != nil {
 		return specerrors.ValidationErrors{
-			specerrors.NewStructuredErrorf("reading %q: %w", fsys.Path(manifestRelPath), err),
+			specerrors.NewStructuredErrorf("file \"%s\" is invalid: failed to read manifest: %w", fsys.Path(manifestRelPath), err),
 		}
 	}
 
@@ -55,14 +55,14 @@ func ValidateGroupFileRequiresGroupField(fsys fspath.FS) specerrors.ValidationEr
 	if err := yaml.Unmarshal(data, &manifest); err != nil {
 		return specerrors.ValidationErrors{
 			specerrors.NewStructuredErrorf(
-				"file %q: failed to parse manifest: %w", fsys.Path(manifestRelPath), err),
+				"file \"%s\" is invalid: failed to parse manifest: %w", fsys.Path(manifestRelPath), err),
 		}
 	}
 
 	if manifest.Group == "" {
 		return specerrors.ValidationErrors{
 			specerrors.NewStructuredErrorf(
-				"file %q: package contains a %q file but does not define the group it belongs to in the manifest",
+				"file \"%s\" is invalid: package contains a %q file but does not define the group it belongs to in the manifest",
 				fsys.Path(manifestRelPath), groupDefinitionFile),
 		}
 	}
