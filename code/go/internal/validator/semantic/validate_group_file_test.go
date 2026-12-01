@@ -17,7 +17,8 @@ import (
 
 const validGroupFile = `title: Nginx
 description: Collect logs and metrics from Nginx servers.
-icon: /img/logo_group.svg
+icons:
+  - src: /img/logo_group.svg
 `
 
 func TestValidateGroupFileRequiresGroupField(t *testing.T) {

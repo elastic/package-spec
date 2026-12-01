@@ -1897,7 +1897,8 @@ func TestGroupFile(t *testing.T) {
 			"title is required",
 			"Additional property unknown_key is not allowed",
 			// The icon file exists, so only the img folder pattern can reject it.
-			`field icon: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
+			`field icons.0.src: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
+			`field icons.1: src is required`,
 		},
 		"bad_built_input_group": {
 			"title is required",
@@ -1905,11 +1906,13 @@ func TestGroupFile(t *testing.T) {
 			// The icon points at an existing directory under img. format
 			// relative-path only checks that the target exists, so the image
 			// extension in the pattern is what rejects it.
-			`field icon: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
+			`field icons.0.src: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
 		},
 		"bad_built_content_group": {
 			"title is required",
 			"Additional property unknown_key is not allowed",
+			// Icons reuse the manifest icon definition, which rejects unknown keys.
+			"field icons.0: Additional property unknown_icon_key is not allowed",
 			// The fixture carries a group.yml without declaring a group, which
 			// ValidateGroupFileRequiresGroupField rejects.
 			`does not define the group it belongs to in the manifest`,

@@ -1,3 +1,8 @@
 description: Collect logs and metrics from Nginx servers.
-icon: logo_group.svg
+icons:
+  # logo_group.svg exists at the package root, so format relative-path accepts it.
+  # Only the img folder pattern rejects it.
+  - src: logo_group.svg
+  # Every icon needs a src.
+  - title: Nginx logo
 unknown_key: not allowed
