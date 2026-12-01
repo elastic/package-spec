@@ -1908,6 +1908,8 @@ func TestGroupFile(t *testing.T) {
 			// relative-path only checks that the target exists, so the image
 			// extension in the pattern is what rejects it.
 			`field icons.0.src: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
+			// The second icon matches the pattern but does not exist.
+			`field icons.1.src: relative path is invalid, target doesn't exist`,
 		},
 		"bad_built_content_group": {
 			"title is required",

@@ -3,4 +3,7 @@ icons:
   # img/icons is a directory that exists, so format relative-path accepts it. Only
   # the image extension in the pattern rejects it.
   - src: /img/icons
+  # Matches the pattern, but the file does not exist, so only format relative-path
+  # rejects it.
+  - src: /img/missing.svg
 unknown_key: not allowed
