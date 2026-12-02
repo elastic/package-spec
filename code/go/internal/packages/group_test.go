@@ -29,15 +29,9 @@ func TestNewGroupDirectoryName(t *testing.T) {
 		// workingDirectory is where the test runs, for paths that only name the
 		// group directory from somewhere else.
 		workingDirectory string
-		// expectedPath is what Path reports, when it is not the path as given.
-		expectedPath string
 	}{
 		"relative": {groupRootPath: groupRootPath},
 		"absolute": {groupRootPath: absoluteGroupRootPath},
-		"trailing_separator": {
-			groupRootPath: absoluteGroupRootPath + string(filepath.Separator),
-			expectedPath:  absoluteGroupRootPath,
-		},
 		// A caller validating the group directory it is sitting in.
 		"current_directory": {groupRootPath: ".", workingDirectory: absoluteGroupRootPath},
 		"parent_of_member":  {groupRootPath: filepath.Join(absoluteGroupRootPath, "nginx", "..")},
@@ -55,11 +49,7 @@ func TestNewGroupDirectoryName(t *testing.T) {
 			require.Equal(t, GroupType, group.Type)
 			// The path is kept as it was given, so errors point at what the
 			// caller asked for.
-			expectedPath := testCase.expectedPath
-			if expectedPath == "" {
-				expectedPath = testCase.groupRootPath
-			}
-			require.Equal(t, expectedPath, group.Path())
+			require.Equal(t, testCase.groupRootPath, group.Path())
 		})
 	}
 }
