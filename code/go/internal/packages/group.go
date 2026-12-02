@@ -5,6 +5,7 @@
 package packages
 
 import (
+	"fmt"
 	"path/filepath"
 
 	"github.com/Masterminds/semver/v3"
@@ -26,11 +27,17 @@ func NewGroupDirectory(groupRootPath string, specVersion semver.Version) (*Packa
 		return nil, err
 	}
 
+	// The name is the last element of the path, so the path is resolved first:
+	// "." and "nginx/.." name a directory without naming it. The path comes from
+	// the caller's filesystem, so it is split with filepath: on Windows it is
+	// separated by backslashes, which path.Base would take for part of the name.
+	absoluteGroupRootPath, err := filepath.Abs(groupRootPath)
+	if err != nil {
+		return nil, fmt.Errorf("could not resolve group path %q: %w", groupRootPath, err)
+	}
+
 	return &Package{
-		// The path comes from the caller's filesystem, so it is split with
-		// filepath: on Windows it is separated by backslashes, which path.Base
-		// would take for part of the name.
-		Name:        filepath.Base(groupRootPath),
+		Name:        filepath.Base(absoluteGroupRootPath),
 		Type:        GroupType,
 		Version:     semver.MustParse("0.0.0"),
 		SpecVersion: &specVersion,
