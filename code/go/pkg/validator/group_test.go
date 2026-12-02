@@ -84,13 +84,13 @@ func TestValidateGroupDirectory(t *testing.T) {
 // against the group folder spec by declaring it as its type. The spec is looked up
 // by folder name, so adding spec/group would otherwise make "group" a package type.
 func TestPackageTypeGroupNotSupported(t *testing.T) {
-	pkgPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_group_package_type")
+	packagePath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_group_package_type")
 	for _, mode := range []Mode{BuildMode, SourceMode, LegacyMode} {
 		t.Run(string(mode), func(t *testing.T) {
 			t.Parallel()
 			v, err := New(mode)
 			require.NoError(t, err)
-			err = v.ValidateFromPath(pkgPath)
+			err = v.ValidateFromPath(packagePath)
 			require.ErrorContains(t, err, `package type "group" not supported`)
 		})
 	}

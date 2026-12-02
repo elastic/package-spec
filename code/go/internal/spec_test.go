@@ -29,8 +29,8 @@ func TestLoadAllBundledVersions(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, version := range versions {
-		for _, pkgType := range packageTypes {
-			testForVersionType(t, version, pkgType)
+		for _, packageType := range packageTypes {
+			testForVersionType(t, version, packageType)
 		}
 	}
 }
