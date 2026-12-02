@@ -5,7 +5,7 @@
 package packages
 
 import (
-	"path"
+	"path/filepath"
 
 	"github.com/Masterminds/semver/v3"
 )
@@ -27,7 +27,10 @@ func NewGroupDirectory(groupRootPath string, specVersion semver.Version) (*Packa
 	}
 
 	return &Package{
-		Name:        path.Base(groupRootPath),
+		// The path comes from the caller's filesystem, so it is split with
+		// filepath: on Windows it is separated by backslashes, which path.Base
+		// would take for part of the name.
+		Name:        filepath.Base(groupRootPath),
 		Type:        GroupType,
 		Version:     semver.MustParse("0.0.0"),
 		SpecVersion: &specVersion,
