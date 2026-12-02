@@ -1,0 +1,6 @@
+# A link cannot stand in for group.yml. The group folder spec allows no links,
+# and a group is never built, so there is no step that would resolve one. Written
+# as a group definition to show that the contents are not read as the file it
+# stands in for.
+title: Nginx
+description: Collect logs and metrics from Nginx servers.

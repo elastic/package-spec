@@ -55,6 +55,19 @@ func TestValidateGroupDirectory(t *testing.T) {
 		"bad_group_extra_content": {
 			expectedErrContains: []string{"item [README.md] is not allowed in folder"},
 		},
+		// No item in the group folder spec allows a link, and a group is never
+		// built, so nothing would resolve one. A .link file cannot stand in for a
+		// file the spec requires.
+		"bad_group_link": {
+			expectedErrContains: []string{
+				// Required by name, so each is turned down on being read. The paths are
+				// left out of the match: they are separated by backslashes on Windows.
+				`group.yml.link" is invalid: linked files are not supported in this filesystem`,
+				`manifest.yml.link" is invalid: linked files are not supported in this filesystem`,
+				// Matched by pattern, so it is turned down on its name.
+				"item [logo_group.svg] is a link but is not allowed",
+			},
+		},
 		// The directory name is the identifier of the group, written into the group
 		// field of every member package at build time.
 		"bad-group-name": {

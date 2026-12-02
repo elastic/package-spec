@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 
 	"github.com/Masterminds/semver/v3"
+
+	"github.com/elastic/package-spec/v3/code/go/internal/linkedfiles"
 )
 
 // GroupType is the name of the folder spec describing a group directory. It is
@@ -41,7 +43,11 @@ func NewGroupDirectory(groupRootPath string, specVersion semver.Version) (*Packa
 		Type:        GroupType,
 		Version:     semver.MustParse("0.0.0"),
 		SpecVersion: &specVersion,
-		fs:          fsys,
+		// Nothing in a group directory may be a link: the group folder spec sets
+		// allowLink on no item, and a group is never built, so there is no build
+		// step to resolve one. Block them here, as the other entrypoints do, so a
+		// .link file is not read as the file it stands in for.
+		fs: linkedfiles.NewBlockFS(fsys),
 
 		location: groupRootPath,
 	}, nil
