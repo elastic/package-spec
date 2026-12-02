@@ -33,7 +33,7 @@ func NewGroupDirectory(groupRootPath string, specVersion semver.Version) (*Packa
 	// separated by backslashes, which path.Base would take for part of the name.
 	absoluteGroupRootPath, err := filepath.Abs(groupRootPath)
 	if err != nil {
-		return nil, fmt.Errorf("could not resolve group path %q: %w", groupRootPath, err)
+		return nil, fmt.Errorf("could not resolve group path \"%s\": %w", groupRootPath, err)
 	}
 
 	return &Package{

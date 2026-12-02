@@ -135,7 +135,7 @@ func (s Spec) ValidateGroupDirectory(group *packages.Package) specerrors.Validat
 	var errs specerrors.ValidationErrors
 	if !groupNamePattern.MatchString(group.Name) {
 		errs = append(errs, specerrors.NewStructuredErrorf(
-			"folder %q is invalid: the name of a group directory is the identifier of the group, so it must match the pattern '%s'",
+			"folder \"%s\" is invalid: the name of a group directory is the identifier of the group, so it must match the pattern '%s'",
 			group.Path(), groupNamePattern.String()))
 	}
 
