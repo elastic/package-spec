@@ -55,6 +55,13 @@ func TestValidateGroupDirectory(t *testing.T) {
 		"bad_group_extra_content": {
 			expectedErrContains: []string{"item [README.md] is not allowed in folder"},
 		},
+		// The directory name is the identifier of the group, written into the group
+		// field of every member package at build time.
+		"bad-group-name": {
+			expectedErrContains: []string{
+				"the name of a group directory is the identifier of the group, so it must match the pattern '^[a-z0-9_]+$'",
+			},
+		},
 		// Paths rejected before any spec is loaded.
 		"does_not_exist": {
 			expectedErrContains: []string{"no group found at path"},

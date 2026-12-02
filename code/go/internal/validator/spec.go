@@ -115,6 +115,12 @@ func (s Spec) ValidatePackage(pkg packages.Package) specerrors.ValidationErrors 
 	return processErrors(errs)
 }
 
+// groupNamePattern is what a group directory may be named. The name of the
+// directory is the identifier of the group, which the build step writes into the
+// group field of every member package, so it has to match the pattern of that
+// field in spec/integration/manifest.spec.yml.
+var groupNamePattern = regexp.MustCompile(`^[a-z0-9_]+$`)
+
 // ValidateGroupDirectory validates a group directory against the group folder
 // spec. See validator.ValidateGroupDirectory for what a group directory is and
 // how far its member packages are checked.
@@ -126,8 +132,17 @@ func (s Spec) ValidateGroupDirectory(group *packages.Package) specerrors.Validat
 		}
 	}
 
+	var errs specerrors.ValidationErrors
+	if !groupNamePattern.MatchString(group.Name) {
+		errs = append(errs, specerrors.NewStructuredErrorf(
+			"folder %q is invalid: the name of a group directory is the identifier of the group, so it must match the pattern '%s'",
+			group.Path(), groupNamePattern.String()))
+	}
+
 	validator := newValidator(rootSpec, group, s.WarningsAsErrors, s.mode)
-	return processErrors(validator.Validate())
+	errs = append(errs, validator.Validate()...)
+
+	return processErrors(errs)
 }
 
 func substringInSlice(str string, list []string) bool {
