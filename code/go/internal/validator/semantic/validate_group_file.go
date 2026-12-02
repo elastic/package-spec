@@ -62,7 +62,7 @@ func ValidateGroupFileRequiresGroupField(fsys fspath.FS) specerrors.ValidationEr
 	if manifest.Group == "" {
 		return specerrors.ValidationErrors{
 			specerrors.NewStructuredErrorf(
-				"file \"%s\" is invalid: package contains a %q file but does not define the group it belongs to in the manifest",
+				"file \"%s\" is invalid: package contains a \"%s\" file but does not define the group it belongs to in the manifest",
 				fsys.Path(manifestRelPath), groupDefinitionFile),
 		}
 	}
