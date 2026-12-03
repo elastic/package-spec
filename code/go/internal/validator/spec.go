@@ -97,7 +97,7 @@ func (s Spec) ValidatePackage(pkg packages.Package) specerrors.ValidationErrors 
 	}
 
 	// Syntactic validations
-	validator := newValidator(rootSpec, &pkg, s.WarningsAsErrors, s.mode)
+	validator := newValidator(rootSpec, rootOfPackage(&pkg), s.WarningsAsErrors, s.mode)
 	errs = append(errs, validator.Validate()...)
 
 	// Semantic validations
@@ -115,7 +115,7 @@ var groupNamePattern = regexp.MustCompile(`^[a-z0-9_]+$`)
 // ValidateGroupDirectory validates a group directory against the group folder
 // spec. See validator.ValidateGroupDirectory for what a group directory is and
 // how far its member packages are checked.
-func (s Spec) ValidateGroupDirectory(group *packages.Package) specerrors.ValidationErrors {
+func (s Spec) ValidateGroupDirectory(group *packages.Group) specerrors.ValidationErrors {
 	rootSpec, err := loader.LoadSpec(s.fs, s.version, packages.GroupType)
 	if err != nil {
 		return specerrors.ValidationErrors{
@@ -130,7 +130,7 @@ func (s Spec) ValidateGroupDirectory(group *packages.Package) specerrors.Validat
 			group.Path(), groupNamePattern.String()))
 	}
 
-	validator := newValidator(rootSpec, group, s.WarningsAsErrors, s.mode)
+	validator := newValidator(rootSpec, rootOfGroup(group), s.WarningsAsErrors, s.mode)
 	errs = append(errs, validator.Validate()...)
 
 	return processErrors(errs)

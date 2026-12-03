@@ -46,7 +46,6 @@ func TestNewGroupDirectoryName(t *testing.T) {
 			group, err := NewGroupDirectory(testCase.groupRootPath, *semver.MustParse("1.0.0"))
 			require.NoError(t, err)
 			require.Equal(t, "good_group", group.Name)
-			require.Equal(t, GroupType, group.Type)
 			// The path is kept as it was given, so errors point at what the
 			// caller asked for.
 			require.Equal(t, testCase.groupRootPath, group.Path())
