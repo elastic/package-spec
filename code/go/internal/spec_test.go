@@ -17,9 +17,10 @@ import (
 	"github.com/elastic/package-spec/v3/code/go/internal/packages"
 )
 
-// nonPackageFolderSpecs are the folder specs bundled here that are not package
-// types. They are loaded explicitly, never through a package manifest.
-var nonPackageFolderSpecs = []string{"group"}
+// nonPackageFolderSpecs are the folders bundled under spec/ that do not describe
+// a package type. They hold specs loaded explicitly, never through a package
+// manifest, so they are not named by the type field of one.
+var nonPackageFolderSpecs = []string{"entities"}
 
 func TestLoadAllBundledVersions(t *testing.T) {
 	versions, err := spec.VersionsInChangelog()
@@ -67,7 +68,7 @@ func TestLoadGroupFolderSpec(t *testing.T) {
 	released, err := latest.SetPrerelease("")
 	require.NoError(t, err)
 
-	_, err = loader.LoadSpec(spec.FS(), released, "group")
+	_, err = loader.LoadSpec(spec.FS(), released, packages.GroupType)
 	require.NoError(t, err)
 }
 
