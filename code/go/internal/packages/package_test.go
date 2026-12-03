@@ -37,7 +37,7 @@ func TestNewPackage(t *testing.T) {
 			pkg, err := NewPackage(pkgRootPath)
 			if test.expectedErrContains == "" {
 				require.NoError(t, err)
-				require.Equal(t, test.expectedSpecVersion, pkg.SpecVersion)
+				require.Equal(t, test.expectedSpecVersion, pkg.SpecVersion())
 				require.Equal(t, pkgRootPath, pkg.Path())
 			} else {
 				require.Error(t, err)

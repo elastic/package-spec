@@ -97,7 +97,7 @@ func (s Spec) ValidatePackage(pkg packages.Package) specerrors.ValidationErrors 
 	}
 
 	// Syntactic validations
-	validator := newValidator(rootSpec, rootOfPackage(&pkg), s.WarningsAsErrors, s.mode)
+	validator := newValidator(rootSpec, &pkg, s.WarningsAsErrors, s.mode)
 	errs = append(errs, validator.Validate()...)
 
 	// Semantic validations
@@ -124,13 +124,13 @@ func (s Spec) ValidateGroupDirectory(group *packages.Group) specerrors.Validatio
 	}
 
 	var errs specerrors.ValidationErrors
-	if !groupNamePattern.MatchString(group.Name) {
+	if !groupNamePattern.MatchString(group.Name()) {
 		errs = append(errs, specerrors.NewStructuredErrorf(
 			"folder \"%s\" is invalid: the name of a group directory is the identifier of the group, so it must match the pattern '%s'",
 			group.Path(), groupNamePattern.String()))
 	}
 
-	validator := newValidator(rootSpec, rootOfGroup(group), s.WarningsAsErrors, s.mode)
+	validator := newValidator(rootSpec, group, s.WarningsAsErrors, s.mode)
 	errs = append(errs, validator.Validate()...)
 
 	return processErrors(errs)

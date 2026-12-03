@@ -65,13 +65,13 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 	switch v.spec.Release() {
 	case "", "ga": // do nothing
 	case "beta":
-		if v.root.isGA {
+		if v.root.IsGA() {
 			errs = append(errs,
 				specerrors.NewStructuredErrorf("spec for [%s] defines beta features which can't be enabled for packages with a stable semantic version", v.root.Path(v.folderPath)),
 			)
 		} else {
 			message := fmt.Sprintf("package with non-stable semantic version and active beta features (enabled in [%s]) can't be released as stable version.", v.root.Path(v.folderPath))
-			if v.warningsAsErrors || v.root.specVersion.Major() >= 3 {
+			if v.warningsAsErrors || v.root.SpecVersion().Major() >= 3 {
 				err = errors.New(message)
 				errs = append(errs, specerrors.NewStructuredError(err, specerrors.CodePrereleaseFeatureOnGAPackage))
 			} else {
@@ -106,7 +106,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 					errs = append(errs,
 						specerrors.NewStructuredErrorf(
 							`file "%s" is invalid: directory name inside package %s contains -: %s`,
-							v.root.Path(v.folderPath, fileName), v.root.name, fileName),
+							v.root.Path(v.folderPath, fileName), v.root.Name(), fileName),
 					)
 				}
 			}
@@ -227,7 +227,7 @@ func (v *validator) findItemSpec(folderItemName string) (spectypes.ItemSpec, err
 			return itemSpec, nil
 		}
 		if itemSpec.Pattern() != "" {
-			isMatch, err := regexp.MatchString(strings.ReplaceAll(itemSpec.Pattern(), "{PACKAGE_NAME}", v.root.name), folderItemName)
+			isMatch, err := regexp.MatchString(strings.ReplaceAll(itemSpec.Pattern(), "{PACKAGE_NAME}", v.root.Name()), folderItemName)
 			if err != nil {
 				return nil, fmt.Errorf("invalid folder item spec pattern: %w", err)
 			}

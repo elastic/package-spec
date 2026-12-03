@@ -23,12 +23,21 @@ const GroupType = "group"
 // it is laid out in source. It is not a package, so it has no manifest, and no
 // version or format_version of its own.
 type Group struct {
-	// Name is the identifier of the group, which is the name of the directory.
-	Name string
-
+	name        string
 	fs          fs.FS
 	location    string
 	specVersion semver.Version
+}
+
+// Name returns the identifier of the group, which is the name of the directory.
+func (g *Group) Name() string {
+	return g.name
+}
+
+// IsGA reports whether the group is generally available. A group is never
+// published, so it never is: there is no release for it to be the GA of.
+func (g *Group) IsGA() bool {
+	return false
 }
 
 // NewGroupDirectory creates a Group representing the group directory at the
@@ -49,7 +58,7 @@ func NewGroupDirectory(groupRootPath string, specVersion semver.Version) (*Group
 	}
 
 	return &Group{
-		Name: filepath.Base(absoluteGroupRootPath),
+		name: filepath.Base(absoluteGroupRootPath),
 		// Nothing in a group directory may be a link: the group folder spec sets
 		// allowLink on no item, and a group is never built, so there is no build
 		// step to resolve one. Block them here, as the other entrypoints do, so a

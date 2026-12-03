@@ -129,7 +129,7 @@ func (v *Validator) validate(location string, fsys fs.FS) error {
 	if err != nil {
 		return err
 	}
-	if pkg.SpecVersion == nil {
+	if pkg.SpecVersion() == nil {
 		return errors.New("could not determine specification version for package")
 	}
 
@@ -144,7 +144,7 @@ func (v *Validator) validate(location string, fsys fs.FS) error {
 		}
 	}
 
-	spec, err := validator.NewSpec(*pkg.SpecVersion, v.mode)
+	spec, err := validator.NewSpec(*pkg.SpecVersion(), v.mode)
 	if err != nil {
 		return err
 	}

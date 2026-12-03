@@ -18,13 +18,24 @@ import (
 
 // Package represents an Elastic Package Registry package
 type Package struct {
-	Name        string
-	Type        string
-	Version     *semver.Version
-	SpecVersion *semver.Version
+	Type    string
+	Version *semver.Version
 
-	fs       fs.FS
-	location string
+	name        string
+	specVersion *semver.Version
+	fs          fs.FS
+	location    string
+}
+
+// Name returns the name of the package, as declared in its manifest.
+func (p *Package) Name() string {
+	return p.name
+}
+
+// SpecVersion returns the version of the spec the package is held to, as
+// declared in the format_version field of its manifest.
+func (p *Package) SpecVersion() *semver.Version {
+	return p.specVersion
 }
 
 // Open opens a file in the package filesystem.
@@ -120,13 +131,13 @@ func NewPackageFromFS(location string, fsys fs.FS) (*Package, error) {
 
 	// Instantiate Package object and return it
 	p := Package{
-		Name:        manifest.Name,
-		Type:        manifest.Type,
-		Version:     packageVersion,
-		SpecVersion: specVersion,
-		fs:          fsys,
+		Type:    manifest.Type,
+		Version: packageVersion,
 
-		location: location,
+		name:        manifest.Name,
+		specVersion: specVersion,
+		fs:          fsys,
+		location:    location,
 	}
 
 	return &p, nil
