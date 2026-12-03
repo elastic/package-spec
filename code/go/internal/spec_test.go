@@ -5,7 +5,6 @@
 package internal
 
 import (
-	"io/fs"
 	"slices"
 	"testing"
 
@@ -63,27 +62,14 @@ func TestLoadAllBundledVersions(t *testing.T) {
 	}
 }
 
-// TestEveryBundledFolderSpecIsClassified fails when a folder spec is added under
-// spec/ without deciding whether it is a package type. Specs are resolved by
-// folder name, so a folder left out of packages.PackageTypes is not reachable
-// through a manifest at all: the omission is silent either way, and this is
-// where it is caught.
-func TestEveryBundledFolderSpecIsClassified(t *testing.T) {
-	entries, err := fs.ReadDir(spec.FS(), ".")
-	require.NoError(t, err)
-
-	packageTypes := packages.PackageTypes()
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if slices.Contains(packageTypes, name) || slices.Contains(nonPackageFolderSpecs, name) {
-			continue
-		}
-		t.Errorf("spec folder %q is neither a package type nor a declared non-package folder spec: "+
-			"add it to packages.PackageTypes or nonPackageFolderSpecs", name)
-	}
+// TestPackageTypesAreTheExpectedOnes fails when a folder spec is added under
+// spec/ without deciding whether it is a package type. The types are read from
+// the folders bundled there, so a new folder becomes one merely by being added,
+// and nothing else would say so. This is where that is noticed.
+func TestPackageTypesAreTheExpectedOnes(t *testing.T) {
+	require.ElementsMatch(t, []string{"content", "input", "integration"}, packages.PackageTypes(),
+		"a folder under spec/ is a package type unless its name begins with an underscore: "+
+			"add the new type here, or give the folder a name that starts with one")
 }
 
 // TestLoadGroupFolderSpec checks the group folder spec loads, as it is not
