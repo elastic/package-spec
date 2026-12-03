@@ -21,7 +21,7 @@ spec:
     contentMediaType: "application/x-yaml"
     name: "group.yml"
     required: true
-    $ref: "../integration/group.spec.yml"
+    $ref: "../../integration/group.spec.yml"
   - description: Folder containing a member package of the group
     type: folder
     pattern: '^[a-z0-9_]+$'
@@ -47,6 +47,6 @@ spec:
       - description: Image file used by the group
         type: file
         # Keep these extensions in sync with the icons[].src pattern in
-        # ../integration/group.spec.yml, which restricts what group.yml may point at.
+        # ../../integration/group.spec.yml, which restricts what group.yml may point at.
         pattern: '^.+\.(png|svg|jpg|jpeg)$'
         required: false

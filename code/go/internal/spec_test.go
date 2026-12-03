@@ -6,6 +6,7 @@ package internal
 
 import (
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -18,23 +19,34 @@ import (
 	"github.com/elastic/package-spec/v3/code/go/internal/packages"
 )
 
-// nonPackageFolderSpecs are the folders bundled under spec/ whose name begins
-// with an underscore. They hold folder specs that are not package types, loaded
-// by name by the entrypoint that knows about them rather than through a
-// manifest. They are read rather than listed, so a new one is covered here
-// without being added anywhere.
+// nonPackageFolderSpecs are the folder specs bundled under spec/ that are not
+// package types. They sit inside a folder whose name begins with an underscore,
+// which is what keeps them out of the package types, and are loaded by name by
+// the entrypoint that knows about them rather than through a manifest. They are
+// read rather than listed, so a new one is covered here without being added
+// anywhere.
 func nonPackageFolderSpecs(t *testing.T) []string {
 	t.Helper()
 	entries, err := fs.ReadDir(spec.FS(), ".")
 	require.NoError(t, err)
 
-	var folders []string
+	var specs []string
 	for _, entry := range entries {
-		if entry.IsDir() && strings.HasPrefix(entry.Name(), "_") {
-			folders = append(folders, entry.Name())
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "_") {
+			continue
+		}
+
+		// The underscore folder holds the specs, it is not one itself, so the
+		// specs are the folders inside it.
+		held, err := fs.ReadDir(spec.FS(), entry.Name())
+		require.NoError(t, err)
+		for _, h := range held {
+			if h.IsDir() {
+				specs = append(specs, path.Join(entry.Name(), h.Name()))
+			}
 		}
 	}
-	return folders
+	return specs
 }
 
 // TestPackageTypesDoNotReachNonPackageFolders checks that a folder spec which is
@@ -43,7 +55,7 @@ func nonPackageFolderSpecs(t *testing.T) []string {
 func TestPackageTypesDoNotReachNonPackageFolders(t *testing.T) {
 	folders := nonPackageFolderSpecs(t)
 	require.NotEmpty(t, folders,
-		"the group folder spec is expected to be marked with an underscore, so at least one is expected")
+		"the group folder spec is expected to sit in an underscore folder, so at least one is expected")
 
 	for _, folder := range folders {
 		require.False(t, packages.IsPackageType(folder),

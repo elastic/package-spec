@@ -15,7 +15,7 @@ import (
 
 // GroupType is the name of the folder spec describing a group directory. It is
 // not a package type: a group is never built, published or installed.
-const GroupType = "_group"
+const GroupType = "_entities/group"
 
 // NewGroupDirectory creates a Package representing the group directory at the
 // given path.
