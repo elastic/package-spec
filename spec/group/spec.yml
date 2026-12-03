@@ -22,6 +22,22 @@ spec:
     name: "group.yml"
     required: true
     $ref: "../integration/group.spec.yml"
+  - description: Folder containing a member package of the group
+    type: folder
+    pattern: '^[a-z0-9_]+$'
+    forbiddenPatterns:
+      # A member package is any folder other than the images one, whose name this
+      # pattern matches too.
+      - '^img$'
+    required: false
+    additionalContents: true
+    contents:
+      - description: The main package manifest file
+        type: file
+        contentMediaType: "application/x-yaml"
+        name: "manifest.yml"
+        required: true
+        $ref: "./member.spec.yml"
   - description: Folder containing the images of the group
     type: folder
     name: img
@@ -34,15 +50,3 @@ spec:
         # ../integration/group.spec.yml, which restricts what group.yml may point at.
         pattern: '^.+\.(png|svg|jpg|jpeg)$'
         required: false
-  - description: Folder containing a member package of the group
-    type: folder
-    pattern: '^[a-z0-9_]+$'
-    required: false
-    additionalContents: true
-    contents:
-      - description: The main package manifest file
-        type: file
-        contentMediaType: "application/x-yaml"
-        name: "manifest.yml"
-        required: true
-        $ref: "./member.spec.yml"
