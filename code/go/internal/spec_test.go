@@ -14,11 +14,8 @@ import (
 
 	spec "github.com/elastic/package-spec/v3"
 	"github.com/elastic/package-spec/v3/code/go/internal/loader"
+	"github.com/elastic/package-spec/v3/code/go/internal/packages"
 )
-
-// packageTypes are the folder specs that describe a package type, and that a
-// package may therefore declare in the type field of its manifest.
-var packageTypes = []string{"content", "input", "integration"}
 
 // nonPackageFolderSpecs are the folder specs bundled here that are not package
 // types. They are loaded explicitly, never through a package manifest.
@@ -29,7 +26,7 @@ func TestLoadAllBundledVersions(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, version := range versions {
-		for _, packageType := range packageTypes {
+		for _, packageType := range packages.PackageTypes() {
 			testForVersionType(t, version, packageType)
 		}
 	}
@@ -37,12 +34,14 @@ func TestLoadAllBundledVersions(t *testing.T) {
 
 // TestEveryBundledFolderSpecIsClassified fails when a folder spec is added under
 // spec/ without deciding whether it is a package type. Specs are resolved by
-// folder name, so an unclassified folder silently becomes loadable as a package
-// type.
+// folder name, so a folder left out of packages.PackageTypes is not reachable
+// through a manifest at all: the omission is silent either way, and this is
+// where it is caught.
 func TestEveryBundledFolderSpecIsClassified(t *testing.T) {
 	entries, err := fs.ReadDir(spec.FS(), ".")
 	require.NoError(t, err)
 
+	packageTypes := packages.PackageTypes()
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -52,7 +51,7 @@ func TestEveryBundledFolderSpecIsClassified(t *testing.T) {
 			continue
 		}
 		t.Errorf("spec folder %q is neither a package type nor a declared non-package folder spec: "+
-			"add it to packageTypes or nonPackageFolderSpecs", name)
+			"add it to packages.PackageTypes or nonPackageFolderSpecs", name)
 	}
 }
 

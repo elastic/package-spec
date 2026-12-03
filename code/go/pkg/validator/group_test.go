@@ -100,18 +100,34 @@ func TestValidateGroupDirectory(t *testing.T) {
 	}
 }
 
-// TestPackageTypeGroupNotSupported checks that a package cannot be validated
-// against the group folder spec by declaring it as its type. The spec is looked up
-// by folder name, so adding spec/group would otherwise make "group" a package type.
-func TestPackageTypeGroupNotSupported(t *testing.T) {
-	packagePath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_group_package_type")
-	for _, mode := range []Mode{BuildMode, SourceMode, LegacyMode} {
-		t.Run(string(mode), func(t *testing.T) {
-			t.Parallel()
-			v, err := New(mode)
-			require.NoError(t, err)
-			err = v.ValidateFromPath(packagePath)
-			require.ErrorContains(t, err, `package type "group" not supported`)
+// TestPackageTypeNotSupported checks that a package is only validated against
+// the folder spec of a declared package type. The spec is looked up by folder
+// name, so without that list any folder spec bundled under spec/ would be
+// reachable from a manifest, the one describing a group directory among them.
+func TestPackageTypeNotSupported(t *testing.T) {
+	tests := map[string]string{
+		// A folder spec that is bundled, but is not a package type.
+		"bad_group_package_type": `package type "group" not supported`,
+		// A type with no folder spec at all. It is turned down by the same check,
+		// rather than by the spec file not being found.
+		"bad_unknown_package_type": `package type "foobar" not supported`,
+	}
+
+	for packageName, expectedErr := range tests {
+		t.Run(packageName, func(t *testing.T) {
+			packagePath := filepath.Join("..", "..", "..", "..", "test", "packages", packageName)
+			for _, mode := range []Mode{BuildMode, SourceMode, LegacyMode} {
+				t.Run(string(mode), func(t *testing.T) {
+					t.Parallel()
+					v, err := New(mode)
+					require.NoError(t, err)
+					err = v.ValidateFromPath(packagePath)
+					require.ErrorContains(t, err, expectedErr)
+					// The type is turned down before any folder spec is looked
+					// up, so the error is not about the spec file being missing.
+					require.NotContains(t, err.Error(), "could not read root folder spec file")
+				})
+			}
 		})
 	}
 }

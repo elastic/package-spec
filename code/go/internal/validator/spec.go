@@ -81,15 +81,6 @@ func NewSpec(version semver.Version, mode Mode) (*Spec, error) {
 func (s Spec) ValidatePackage(pkg packages.Package) specerrors.ValidationErrors {
 	var errs specerrors.ValidationErrors
 
-	// The spec folder is looked up by package type, so a package claiming to be a
-	// group would be validated against the group folder spec. The spec filesystem
-	// is not fixed, so there is no list of package types to check against: only
-	// the folder specs bundled here that are not package types are rejected.
-	if pkg.Type == packages.GroupType {
-		errs = append(errs, specerrors.NewStructuredErrorf("package type %q not supported", pkg.Type))
-		return errs
-	}
-
 	rootSpec, err := loader.LoadSpec(s.fs, s.version, pkg.Type)
 	if err != nil {
 		errs = append(errs, specerrors.NewStructuredErrorf("could not read root folder spec file: %w", err))
