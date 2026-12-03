@@ -5,7 +5,9 @@
 package internal
 
 import (
+	"io/fs"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Masterminds/semver/v3"
@@ -16,16 +18,34 @@ import (
 	"github.com/elastic/package-spec/v3/code/go/internal/packages"
 )
 
-// nonPackageFolderSpecs are the folders bundled under spec/ that do not describe
-// a package type. They hold specs loaded explicitly, never through a package
-// manifest, so they are not named by the type field of one.
-var nonPackageFolderSpecs = []string{"_group"}
+// nonPackageFolderSpecs are the folders bundled under spec/ whose name begins
+// with an underscore. They hold folder specs that are not package types, loaded
+// by name by the entrypoint that knows about them rather than through a
+// manifest. They are read rather than listed, so a new one is covered here
+// without being added anywhere.
+func nonPackageFolderSpecs(t *testing.T) []string {
+	t.Helper()
+	entries, err := fs.ReadDir(spec.FS(), ".")
+	require.NoError(t, err)
+
+	var folders []string
+	for _, entry := range entries {
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), "_") {
+			folders = append(folders, entry.Name())
+		}
+	}
+	return folders
+}
 
 // TestPackageTypesDoNotReachNonPackageFolders checks that a folder spec which is
 // not a package type cannot be named by a package manifest, while still loading
 // for the entrypoint that asks for it by name.
 func TestPackageTypesDoNotReachNonPackageFolders(t *testing.T) {
-	for _, folder := range nonPackageFolderSpecs {
+	folders := nonPackageFolderSpecs(t)
+	require.NotEmpty(t, folders,
+		"the group folder spec is expected to be marked with an underscore, so at least one is expected")
+
+	for _, folder := range folders {
 		require.False(t, packages.IsPackageType(folder),
 			"%q is a folder spec that is not a package type, so no manifest may name it", folder)
 
