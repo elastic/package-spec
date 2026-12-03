@@ -1,0 +1,2 @@
+# The manifest of a member package cannot be a link either.
+type: integration

@@ -97,11 +97,41 @@ func (s Spec) ValidatePackage(pkg packages.Package) specerrors.ValidationErrors 
 	}
 
 	// Syntactic validations
-	validator := newValidator(rootSpec, &pkg, s.WarningsAsErrors, s.mode)
+	validator := newValidator(rootSpec, rootOfPackage(&pkg), s.WarningsAsErrors, s.mode)
 	errs = append(errs, validator.Validate()...)
 
 	// Semantic validations
 	errs = append(errs, s.rules(pkg.Type, rootSpec).validate(&pkg)...)
+
+	return processErrors(errs)
+}
+
+// groupNamePattern is what a group directory may be named. The name of the
+// directory is the identifier of the group, which the build step writes into the
+// group field of every member package, so it has to match the pattern of that
+// field in spec/integration/manifest.spec.yml.
+var groupNamePattern = regexp.MustCompile(`^[a-z0-9_]+$`)
+
+// ValidateGroupDirectory validates a group directory against the group folder
+// spec. See validator.ValidateGroupDirectory for what a group directory is and
+// how far its member packages are checked.
+func (s Spec) ValidateGroupDirectory(group *packages.Group) specerrors.ValidationErrors {
+	rootSpec, err := loader.LoadSpec(s.fs, s.version, packages.GroupType)
+	if err != nil {
+		return specerrors.ValidationErrors{
+			specerrors.NewStructuredErrorf("could not read group folder spec file: %w", err),
+		}
+	}
+
+	var errs specerrors.ValidationErrors
+	if !groupNamePattern.MatchString(group.Name) {
+		errs = append(errs, specerrors.NewStructuredErrorf(
+			"folder \"%s\" is invalid: the name of a group directory is the identifier of the group, so it must match the pattern '%s'",
+			group.Path(), groupNamePattern.String()))
+	}
+
+	validator := newValidator(rootSpec, rootOfGroup(group), s.WarningsAsErrors, s.mode)
+	errs = append(errs, validator.Validate()...)
 
 	return processErrors(errs)
 }
