@@ -6,6 +6,8 @@ package packages
 
 import (
 	"fmt"
+	"io/fs"
+	"path"
 	"path/filepath"
 
 	"github.com/Masterminds/semver/v3"
@@ -17,13 +19,21 @@ import (
 // not a package type: a group is never built, published or installed.
 const GroupType = "group"
 
-// NewGroupDirectory creates a Package representing the group directory at the
-// given path.
-//
-// A group directory has no manifest, so it has no name, version or
-// format_version of its own: it takes its name from the folder, the spec version
-// it is validated against, and a version below 1.0.0 so that it is never GA.
-func NewGroupDirectory(groupRootPath string, specVersion semver.Version) (*Package, error) {
+// Group is a group directory: the shared definition of a group of packages, as
+// it is laid out in source. It is not a package, so it has no manifest, and no
+// version or format_version of its own.
+type Group struct {
+	// Name is the identifier of the group, which is the name of the directory.
+	Name string
+
+	fs          fs.FS
+	location    string
+	specVersion semver.Version
+}
+
+// NewGroupDirectory creates a Group representing the group directory at the
+// given path, to be validated against the given version of the spec.
+func NewGroupDirectory(groupRootPath string, specVersion semver.Version) (*Group, error) {
 	fsys, err := openRootFolder(groupRootPath, "group")
 	if err != nil {
 		return nil, err
@@ -38,17 +48,31 @@ func NewGroupDirectory(groupRootPath string, specVersion semver.Version) (*Packa
 		return nil, fmt.Errorf("could not resolve group path \"%s\": %w", groupRootPath, err)
 	}
 
-	return &Package{
-		Name:        filepath.Base(absoluteGroupRootPath),
-		Type:        GroupType,
-		Version:     semver.MustParse("0.0.0"),
-		SpecVersion: &specVersion,
+	return &Group{
+		Name: filepath.Base(absoluteGroupRootPath),
 		// Nothing in a group directory may be a link: the group folder spec sets
 		// allowLink on no item, and a group is never built, so there is no build
 		// step to resolve one. Block them here, as the other entrypoints do, so a
 		// .link file is not read as the file it stands in for.
-		fs: linkedfiles.NewBlockFS(fsys),
-
-		location: groupRootPath,
+		fs:          linkedfiles.NewBlockFS(fsys),
+		location:    groupRootPath,
+		specVersion: specVersion,
 	}, nil
+}
+
+// Open opens a file in the group directory.
+func (g *Group) Open(name string) (fs.File, error) {
+	return g.fs.Open(name)
+}
+
+// Path returns a path meaningful for the user.
+func (g *Group) Path(names ...string) string {
+	return path.Join(append([]string{g.location}, names...)...)
+}
+
+// SpecVersion returns the version of the spec the group is validated against. A
+// group directory has no format_version of its own, so it is the version the
+// caller asked for.
+func (g *Group) SpecVersion() *semver.Version {
+	return &g.specVersion
 }
