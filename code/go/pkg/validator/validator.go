@@ -129,11 +129,22 @@ func (v *Validator) validate(location string, fsys fs.FS) error {
 	if err != nil {
 		return err
 	}
-	if pkg.SpecVersion == nil {
+	if pkg.SpecVersion() == nil {
 		return errors.New("could not determine specification version for package")
 	}
 
-	spec, err := validator.NewSpec(*pkg.SpecVersion, v.mode)
+	// A package is validated against the folder spec named after its type, and
+	// the specs reached from here are the ones bundled with this library. Without
+	// this check the set of package types would be whichever folders happen to be
+	// bundled: a package could name the folder spec describing a group directory,
+	// and be validated against it.
+	if !packages.IsPackageType(pkg.Type) {
+		return specerrors.ValidationErrors{
+			specerrors.NewStructuredErrorf("package type %q not supported", pkg.Type),
+		}
+	}
+
+	spec, err := validator.NewSpec(*pkg.SpecVersion(), v.mode)
 	if err != nil {
 		return err
 	}
