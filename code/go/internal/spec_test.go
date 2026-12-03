@@ -20,7 +20,37 @@ import (
 // nonPackageFolderSpecs are the folders bundled under spec/ that do not describe
 // a package type. They hold specs loaded explicitly, never through a package
 // manifest, so they are not named by the type field of one.
-var nonPackageFolderSpecs = []string{"entities"}
+var nonPackageFolderSpecs = []string{"_entities"}
+
+// TestPackageTypesDoNotReachNonPackageFolders checks that the folders holding
+// specs which are not package types can never be named by a package manifest.
+// A folder spec is looked up by joining the type onto the spec path, so a
+// package type sharing a name with one of these folders would reach into it.
+func TestPackageTypesDoNotReachNonPackageFolders(t *testing.T) {
+	for _, folder := range nonPackageFolderSpecs {
+		require.NotContains(t, packages.PackageTypes(), folder,
+			"%q holds folder specs that are not package types, so it cannot be one itself", folder)
+
+		// Nothing is reachable by naming the folder on its own either: it holds
+		// specs, it is not one.
+		_, err := loader.LoadSpec(spec.FS(), latestReleasedVersion(t), folder)
+		require.Error(t, err, "%q must not load as a folder spec", folder)
+	}
+}
+
+// latestReleasedVersion is the most recent version in the changelog, with any
+// prerelease tag stripped.
+func latestReleasedVersion(t *testing.T) semver.Version {
+	t.Helper()
+	versions, err := spec.VersionsInChangelog()
+	require.NoError(t, err)
+	require.NotEmpty(t, versions)
+
+	latest := slices.MaxFunc(versions, func(a, b semver.Version) int { return a.Compare(&b) })
+	released, err := latest.SetPrerelease("")
+	require.NoError(t, err)
+	return released
+}
 
 func TestLoadAllBundledVersions(t *testing.T) {
 	versions, err := spec.VersionsInChangelog()
