@@ -1445,6 +1445,8 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 			"data_stream/nested_in_nested/fields/base-fields.yml": {
 				`field "events.inner" is inside nested field "events": columnar index modes support only a single level of nesting`,
 				`field "attributes.items" is inside nested field "attributes": columnar index modes support only a single level of nesting`,
+				`field "links": include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead`,
+				`field "hops": include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead`,
 			},
 			"data_stream/index_sort/manifest.yml": {
 				`index.sort field "message": index sort fields must have doc values (type "text")`,

@@ -25,3 +25,16 @@
 - name: attributes.items
   type: nested
   description: Nested inside attributes.
+# Flat copies of nested fields, which columnar index modes reject.
+- name: links
+  type: nested
+  include_in_parent: true
+  description: Copied into the parent document.
+- name: hops
+  type: nested
+  include_in_root: true
+  description: Copied into the root document.
+- name: tags
+  type: nested
+  include_in_parent: false
+  description: Not copied, so accepted.

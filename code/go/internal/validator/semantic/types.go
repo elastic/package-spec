@@ -168,6 +168,9 @@ type field struct {
 	CopyTo     any    `yaml:"copy_to"`    // string or []string; non-nil means set
 	Normalizer string `yaml:"normalizer"` // keyword-only; non-empty means set
 
+	IncludeInParent *bool `yaml:"include_in_parent"`
+	IncludeInRoot   *bool `yaml:"include_in_root"`
+
 	Runtime runtimeField `yaml:"runtime"`
 
 	Fields      fields `yaml:"fields"`

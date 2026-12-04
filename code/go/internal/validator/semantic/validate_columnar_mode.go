@@ -45,6 +45,7 @@ var (
 	errColumnarRuntimeField   = errors.New("mapping-level runtime fields are not supported in columnar index modes; compute the field in an ingest pipeline or use a search-request runtime field instead")
 	errColumnarNestedInNested = errors.New("columnar index modes support only a single level of nesting")
 	errColumnarStoreTrue      = errors.New("store: true is not supported in columnar index modes, which read every field from doc values")
+	errColumnarIncludeIn      = errors.New("include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead")
 
 	// Mappings that drop data in columnar index modes, which have no stored _source to fall back on.
 	errColumnarEnabledFalse   = errors.New("enabled: false is not supported in columnar index modes, which have no stored _source to keep the object in")
@@ -75,8 +76,9 @@ var columnarUnsortableTypes = map[string]bool{
 // level, for mappings and index sort settings Elasticsearch rejects in columnar index modes.
 //
 // Errors without a code (invalid logsdb_columnar settings, copy_to, keyword normalizers other
-// than lowercase, mapping-level runtime fields, nested inside nested, dynamic: false,
-// dynamic: runtime, enabled: false, store: true, invalid index.sort fields)
+// than lowercase, mapping-level runtime fields, nested inside nested, include_in_parent or
+// include_in_root on nested, dynamic: false, dynamic: runtime, enabled: false, store: true,
+// invalid index.sort fields)
 // cannot be filtered. An index.sort without @timestamp is reported with its own SVR code.
 func ValidateColumnarModeConstraints(fsys fspath.FS) specerrors.ValidationErrors {
 	packageReadiness, err := readPackageColumnarReadiness(fsys)
@@ -322,19 +324,28 @@ func validateColumnarField(meta fieldFileMetadata, f field) specerrors.Validatio
 		errs = append(errs, columnarFieldError(meta, f, errColumnarDynamicRuntime, specerrors.UnassignedCode))
 	}
 
+	// Elasticsearch 9.7 rejects both on nested fields in columnar index modes (elasticsearch#167177).
+	if f.Type == "nested" && (isTrue(f.IncludeInParent) || isTrue(f.IncludeInRoot)) {
+		errs = append(errs, columnarFieldError(meta, f, errColumnarIncludeIn, specerrors.UnassignedCode))
+	}
+
 	// doc_values: false is not reported: Elasticsearch 9.7 ignores it in columnar index modes
 	// (elasticsearch#164157, #165690), and it still saves storage in LogsDB.
-	if f.Store != nil && *f.Store {
+	if isTrue(f.Store) {
 		errs = append(errs, columnarFieldError(meta, f, errColumnarStoreTrue, specerrors.UnassignedCode))
 	}
 	for _, multiField := range f.MultiFields {
-		if multiField.Store != nil && *multiField.Store {
+		if isTrue(multiField.Store) {
 			multiField.Name = f.Name + "." + multiField.Name
 			errs = append(errs, columnarFieldError(meta, multiField, errColumnarStoreTrue, specerrors.UnassignedCode))
 		}
 	}
 
 	return errs
+}
+
+func isTrue(b *bool) bool {
+	return b != nil && *b
 }
 
 func columnarFieldError(meta fieldFileMetadata, f field, err error, code string) specerrors.ValidationError {

@@ -163,6 +163,22 @@ func TestValidateColumnarField(t *testing.T) {
 			f:     field{Name: "events", Type: "nested"},
 		},
 		{
+			title:    "nested with include_in_parent is a hard error",
+			f:        field{Name: "events", Type: "nested", IncludeInParent: boolPtr(true)},
+			wantErr:  errColumnarIncludeIn,
+			wantCode: specerrors.UnassignedCode,
+		},
+		{
+			title:    "nested with include_in_root is a hard error",
+			f:        field{Name: "events", Type: "nested", IncludeInRoot: boolPtr(true)},
+			wantErr:  errColumnarIncludeIn,
+			wantCode: specerrors.UnassignedCode,
+		},
+		{
+			title: "nested with include_in_parent and include_in_root false is accepted",
+			f:     field{Name: "events", Type: "nested", IncludeInParent: boolPtr(false), IncludeInRoot: boolPtr(false)},
+		},
+		{
 			title:    "enabled false is a hard error",
 			f:        field{Name: "metadata", Type: "object", Enabled: boolPtr(false)},
 			wantErr:  errColumnarEnabledFalse,
