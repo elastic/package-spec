@@ -214,13 +214,13 @@ conditions:
 
 ```yaml
 # After: gate version-specific config inside the template with a fallback
-{{#if (semverSatisfies agentVersion "^9.5.0")}}
+{{#semverSatisfies _meta.agent.version "^9.5.0"}}
 use_cloud_connectors: true
 {{else}}
 # fallback configuration compatible with older agents
 access_key_id: {{access_key_id}}
 secret_access_key: {{secret_access_key}}
-{{/if}}
+{{/semverSatisfies}}
 ```
 
 Add policy tests that render valid runnable configuration for both the minimum supported and the

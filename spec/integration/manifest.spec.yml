@@ -226,6 +226,37 @@ spec:
       examples:
         - Collect logs and metrics from Apache HTTP Servers with Elastic Agent.
         - Collect logs and metrics from Amazon Web Services with Elastic Agent.
+    discovery:
+      description: >
+        Description of the data this package can be used with. It can be used to discover
+        the package from elements in the existing data.
+      type: object
+      additionalProperties: false
+      properties:
+        datasets:
+          description: List of the datasets this package can be used with. For a package to be used with an index, the `data_stream.dataset` field of this index should be one of the datasets listed here.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                description: Name of the dataset.
+                type: string
+            required:
+              - name
+        fields:
+          description: List of fields this package expects to find in an index. For a package to be used with an index, the index should contain all the fields listed here.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                description: Name of the field.
+                type: string
+            required:
+              - name
     deployment_modes:
       description: >
         Options related to the deployment modes. The deployment mode refers to the mode used to
@@ -367,40 +398,43 @@ spec:
       type: boolean
       description: Indicate if this package is capable of satisfying FIPS requirements. Set to false if it uses any input that cannot be configured to use FIPS cryptography.
       default: true
+    icon:
+      description: An icon of the package.
+      type: object
+      additionalProperties: false
+      properties:
+        src:
+          description: Relative path to the icon's image file.
+          type: string
+          format: relative-path
+          examples:
+            - "/img/logo_apache.svg"
+        title:
+          description: Title of icon.
+          type: string
+          examples:
+            - "Apache Logo"
+        size:
+          description: Size of the icon.
+          type: string
+          examples:
+            - "32x32"
+        type:
+          description: MIME type of the icon image file.
+          type: string
+          examples:
+            - "image/svg+xml"
+        dark_mode:
+          description: Is this icon to be shown in dark mode?
+          type: boolean
+          default: false
+      required:
+        - src
     icons:
       description: List of icons for by this package.
       type: array
       items:
-        type: object
-        additionalProperties: false
-        properties:
-          src:
-            description: Relative path to the icon's image file.
-            type: string
-            format: relative-path
-            examples:
-              - "/img/logo_apache.svg"
-          title:
-            description: Title of icon.
-            type: string
-            examples:
-              - "Apache Logo"
-          size:
-            description: Size of the icon.
-            type: string
-            examples:
-              - "32x32"
-          type:
-            description: MIME type of the icon image file.
-            type: string
-            examples:
-              - "image/svg+xml"
-          dark_mode:
-            description: Is this icon to be shown in dark mode?
-            type: boolean
-            default: false
-        required:
-          - src
+        $ref: "#/definitions/icon"
     screenshots:
       description: List of screenshots of Kibana assets created by this package.
       type: array
@@ -542,9 +576,11 @@ spec:
     group:
       description: >
         Identifier of a marketplace group. Packages that share the same
-        value belong to the same group. Kibana owns the group's title,
-        icon, and description; this field only declares membership.
-        Values are not validated against Kibana's group list.
+        value belong to the same group. This field only declares
+        membership: the group's title, description and icon are defined
+        in its group.yml file, which is copied into each member package
+        at build time. A package can declare a group without a group.yml.
+        Values are not validated against any list of known groups.
       type: string
       pattern: '^[a-z0-9_]+$'
       examples:
@@ -1089,6 +1125,8 @@ spec:
                 type: string
     requires:
       $ref: "#/definitions/requires"
+    discovery:
+      $ref: "#/definitions/discovery"
     deprecated:
       $ref: "#/definitions/deprecated"
   required:

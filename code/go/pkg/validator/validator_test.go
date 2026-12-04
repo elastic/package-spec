@@ -1577,9 +1577,10 @@ func TestLinksAreBlocked(t *testing.T) {
 
 func TestValidateHandlebarsFiles(t *testing.T) {
 	tests := map[string]string{
-		"bad_input_hbs":              "invalid handlebars template: error validating agent/input/input.yml.hbs: Parse error on line 10:\nExpecting OpenEndBlock, got: 'EOF'",
-		"bad_integration_hbs":        "invalid handlebars template: error validating data_stream/foo/agent/stream/filestream.yml.hbs: Parse error on line 43:\nExpecting OpenEndBlock, got: 'EOF'",
-		"bad_integration_hbs_linked": "invalid handlebars template: error validating ../bad_integration_hbs/data_stream/foo/agent/stream/filestream.yml.hbs: Parse error on line 43:\nExpecting OpenEndBlock, got: 'EOF'",
+		"bad_input_hbs":                    "invalid handlebars template: error validating agent/input/input.yml.hbs: Parse error on line 10:\nExpecting OpenEndBlock, got: 'EOF'",
+		"bad_integration_hbs":              "invalid handlebars template: error validating data_stream/foo/agent/stream/filestream.yml.hbs: Parse error on line 43:\nExpecting OpenEndBlock, got: 'EOF'",
+		"bad_integration_hbs_linked":       "invalid handlebars template: error validating ../bad_integration_hbs/data_stream/foo/agent/stream/filestream.yml.hbs: Parse error on line 43:\nExpecting OpenEndBlock, got: 'EOF'",
+		"bad_integration_hbs_semver_patch": `invalid semverSatisfies condition: error validating data_stream/foo/agent/stream/filestream.yml.hbs: line 5: version constraint "^9.4.4" uses a patch-level version (9.4.4); Fleet evaluates _meta.agent.version as <major>.<minor>.0, so use a major.minor boundary (e.g. ">=9.5.0" instead of ">=9.4.4")`,
 	}
 
 	for pkgName, expectedErrorMessage := range tests {
@@ -1933,6 +1934,93 @@ func TestBuildModeValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestGroupFile verifies the group.yml definition added to integration, input and
+// content packages. The fixtures are built packages: group.yml only exists once
+// elastic-package has copied it from the parent group directory into each member
+// package, which is why the file is declared with validationMode: build.
+//
+// Build mode checks the contents of the file and the build-only semantic rules.
+// The source and legacy cases only cover how the build-only gate behaves.
+func TestGroupFile(t *testing.T) {
+	basePath := filepath.Join("..", "..", "..", "..", "test", "built_packages")
+
+	assertValidation := func(t *testing.T, mode Mode, packageName string, expectedErrContains []string) {
+		t.Helper()
+		v, err := New(mode)
+		require.NoError(t, err)
+		err = v.ValidateFromPath(filepath.Join(basePath, packageName))
+		if len(expectedErrContains) == 0 {
+			require.NoError(t, err)
+			return
+		}
+		require.Error(t, err)
+		for _, expectedError := range expectedErrContains {
+			require.ErrorContains(t, err, expectedError)
+		}
+	}
+
+	buildTests := map[string][]string{
+		// A valid group.yml in a built package of each type.
+		"good_built_group":         nil,
+		"good_built_input_group":   nil,
+		"good_built_content_group": nil,
+		// Each type gets a negative case too: the "good" fixtures alone would still
+		// pass for integration and input, which allow additional contents.
+		"bad_built_group": {
+			"title is required",
+			"Additional property unknown_key is not allowed",
+			// The icon file exists, so only the img folder pattern can reject it.
+			`field icons.0.src: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
+			`field icons.1: src is required`,
+		},
+		"bad_built_input_group": {
+			"title is required",
+			"Additional property unknown_key is not allowed",
+			// The icon points at an existing directory under img. format
+			// relative-path only checks that the target exists, so the image
+			// extension in the pattern is what rejects it.
+			`field icons.0.src: Does not match pattern '^/img/[^/]+\.(png|svg|jpg|jpeg)$'`,
+			// The second icon matches the pattern but does not exist.
+			`field icons.1.src: relative path is invalid, target doesn't exist`,
+		},
+		"bad_built_content_group": {
+			"title is required",
+			"Additional property unknown_key is not allowed",
+			// Icons reuse the manifest icon definition, which rejects unknown keys.
+			"field icons.0: Additional property unknown_icon_key is not allowed",
+			// The fixture carries a group.yml without declaring a group, which
+			// ValidateGroupFileRequiresGroupField rejects.
+			`does not define the group it belongs to in the manifest`,
+		},
+	}
+	for packageName, expectedErrContains := range buildTests {
+		t.Run(packageName+"/"+string(BuildMode), func(t *testing.T) {
+			t.Parallel()
+			assertValidation(t, BuildMode, packageName, expectedErrContains)
+		})
+	}
+
+	// A built package linted as if it were source must have its group.yml rejected.
+	// Each package type declares group.yml in its own spec.yml, hence one case per
+	// type. The gate rejects the file before reading it, so the bad fixtures would
+	// only repeat the same error.
+	sourceErrContains := []string{`group.yml": build-only file is not allowed in source packages`}
+	for _, packageName := range []string{"good_built_group", "good_built_input_group", "good_built_content_group"} {
+		t.Run(packageName+"/"+string(SourceMode), func(t *testing.T) {
+			t.Parallel()
+			assertValidation(t, SourceMode, packageName, sourceErrContains)
+		})
+	}
+
+	// Legacy mode is never mode-gated, so it accepts group.yml whether or not the
+	// package is built. That is the gap legacy leaves, not the wanted behaviour;
+	// this case only records it.
+	t.Run("good_built_group/"+string(LegacyMode), func(t *testing.T) {
+		t.Parallel()
+		assertValidation(t, LegacyMode, "good_built_group", nil)
+	})
 }
 
 // TestSourceMode_BadEmbeddedEcs verifies that ValidateNoEmbeddedEcsInDynamicTemplates
