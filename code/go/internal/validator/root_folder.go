@@ -34,15 +34,23 @@ type rootFolder struct {
 	// isGA reports whether what is in the root folder is generally available,
 	// which decides whether it may use features still in beta.
 	isGA bool
+
+	// noHyphenInDirNames reports whether a directory in the root folder that no
+	// item of the spec describes must not have a hyphen in its name, as the
+	// package registry rejects those. It holds for a package. A group directory
+	// never reaches the registry, and its members are held to it when they are
+	// validated as packages.
+	noHyphenInDirNames bool
 }
 
 // rootFolderOfPackage describes the root folder of a package.
 func rootFolderOfPackage(pkg *packages.Package) rootFolder {
 	return rootFolder{
-		FS:          pkg,
-		name:        pkg.Name,
-		specVersion: pkg.SpecVersion,
-		isGA:        pkg.IsGA(),
+		FS:                 pkg,
+		name:               pkg.Name,
+		specVersion:        pkg.SpecVersion,
+		isGA:               pkg.IsGA(),
+		noHyphenInDirNames: true,
 	}
 }
 
@@ -51,9 +59,10 @@ func rootFolderOfPackage(pkg *packages.Package) rootFolder {
 // of.
 func rootFolderOfGroup(group *packages.Group) rootFolder {
 	return rootFolder{
-		FS:          group,
-		name:        group.Name,
-		specVersion: group.SpecVersion(),
-		isGA:        false,
+		FS:                 group,
+		name:               group.Name,
+		specVersion:        group.SpecVersion(),
+		isGA:               false,
+		noHyphenInDirNames: false,
 	}
 }

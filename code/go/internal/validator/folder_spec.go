@@ -102,7 +102,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 		if itemSpec == nil && v.spec.AdditionalContents() {
 			// No spec found for current folder item, but we do allow additional contents in folder.
 			if file.IsDir() {
-				if !v.spec.DevelopmentFolder() && strings.Contains(fileName, "-") {
+				if v.rootFolder.noHyphenInDirNames && !v.spec.DevelopmentFolder() && strings.Contains(fileName, "-") {
 					errs = append(errs,
 						specerrors.NewStructuredErrorf(
 							`file "%s" is invalid: directory name inside package %s contains -: %s`,

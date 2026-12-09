@@ -20,6 +20,11 @@ func TestValidateGroupDirectory(t *testing.T) {
 	}{
 		// A group with one member of each type that can belong to a group.
 		"good_group": {},
+		// A member's own contents are not the group's to check. Validating a
+		// member in full means validating it as a package, which applies the
+		// package rules to it there, such as the one against a hyphen in the name
+		// of a directory.
+		"good_group_member_contents": {},
 		"bad_group_missing_group_file": {
 			expectedErrContains: []string{"expecting to find [group.yml] file in folder"},
 		},
