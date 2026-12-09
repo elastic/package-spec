@@ -97,7 +97,7 @@ func (s Spec) ValidatePackage(pkg packages.Package) specerrors.ValidationErrors 
 	}
 
 	// Syntactic validations
-	validator := newValidator(rootSpec, rootOfPackage(&pkg), s.WarningsAsErrors, s.mode)
+	validator := newValidator(rootSpec, rootFolderOfPackage(&pkg), s.WarningsAsErrors, s.mode)
 	errs = append(errs, validator.Validate()...)
 
 	// Semantic validations
@@ -130,7 +130,7 @@ func (s Spec) ValidateGroupDirectory(group *packages.Group) specerrors.Validatio
 			group.Path(), groupNamePattern.String()))
 	}
 
-	validator := newValidator(rootSpec, rootOfGroup(group), s.WarningsAsErrors, s.mode)
+	validator := newValidator(rootSpec, rootFolderOfGroup(group), s.WarningsAsErrors, s.mode)
 	errs = append(errs, validator.Validate()...)
 
 	return processErrors(errs)
