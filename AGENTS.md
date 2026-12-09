@@ -33,12 +33,15 @@ package-spec/
 │   │   └── manifest.spec.yml     # Main integration manifest spec (shared definitions go here)
 │   ├── input/                    # Input package specs
 │   ├── content/                  # Content package specs
+│   ├── _entities/                # Specs that are not package types
+│   │   └── group/                # Group directory spec (ValidateGroupDirectory)
 │   └── changelog.yml             # Spec version changelog
 ├── code/go/                      # Go implementation
 │   ├── internal/validator/semantic/  # Custom validation logic beyond JSON schema
 │   └── pkg/validator/
 │       └── validator_test.go     # Test cases for validation
 ├── test/packages/                # Test packages for validation
+├── test/groups/                  # Test group directories for ValidateGroupDirectory
 └── Makefile                      # Build and test commands
 ```
 
@@ -162,6 +165,14 @@ it is allowed:
 - `validationMode: source`: only allowed in source packages; reported as an error in built packages.
 - `validationMode: build`: only allowed in built packages; reported as an error in source packages.
 - Omit it when the item is valid in both. Legacy mode ignores `validationMode`.
+
+Each folder directly under `spec/`, other than `_entities/`, is the spec of a package type, and
+must also be listed in `packageTypes` in `code/go/internal/packages/types.go`: a manifest can
+only name a type in that list. A spec that is not a package type goes under
+`spec/_entities/<name>/` instead. It is loaded by its own entrypoint, never through a manifest,
+and is already embedded. Files in it whose names begin with `_` or `.` are not embedded.
+`TestEveryBundledFolderSpecIsClassified` in `code/go/internal/spec_test.go` fails when a folder
+directly under `spec/` is neither a package type nor listed in `nonPackageFolders` there.
 
 ## Test Packages
 
