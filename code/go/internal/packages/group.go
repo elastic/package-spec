@@ -15,9 +15,12 @@ import (
 	"github.com/elastic/package-spec/v3/code/go/internal/linkedfiles"
 )
 
-// GroupType is the name of the folder spec describing a group directory. It is
-// not a package type: a group is never built, published or installed.
-const GroupType = "group"
+// GroupFolderSpec is the path, within spec/, of the folder spec describing a
+// group directory. A group is not a package type: it is never built, published
+// or installed. What keeps a manifest from naming this spec is the list in
+// PackageTypes; the underscore folder only keeps it apart from the folders named
+// after package types, which a reader of spec/ would otherwise take it for.
+const GroupFolderSpec = "_entities/group"
 
 // Group is a group directory: the shared definition of a group of packages, as
 // it is laid out in source. It is not a package, so it has no manifest, and no

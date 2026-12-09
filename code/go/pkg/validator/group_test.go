@@ -107,6 +107,8 @@ func TestValidateGroupDirectory(t *testing.T) {
 func TestPackageTypeNotSupported(t *testing.T) {
 	tests := map[string]string{
 		// A folder spec that is bundled, but is not a package type.
+		"bad_group_folder_spec_package_type": `package type "_entities/group" not supported`,
+		// A group is not a package type under its plain name either.
 		"bad_group_package_type": `package type "group" not supported`,
 		// A type with no folder spec at all. It is turned down by the same check,
 		// rather than by the spec file not being found.

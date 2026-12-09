@@ -116,7 +116,7 @@ var groupNamePattern = regexp.MustCompile(`^[a-z0-9_]+$`)
 // spec. See validator.ValidateGroupDirectory for what a group directory is and
 // how far its member packages are checked.
 func (s Spec) ValidateGroupDirectory(group *packages.Group) specerrors.ValidationErrors {
-	rootSpec, err := loader.LoadSpec(s.fs, s.version, packages.GroupType)
+	rootSpec, err := loader.LoadSpec(s.fs, s.version, packages.GroupFolderSpec)
 	if err != nil {
 		return specerrors.ValidationErrors{
 			specerrors.NewStructuredErrorf("could not read group folder spec file: %w", err),
