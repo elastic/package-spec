@@ -13,14 +13,13 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/elastic/package-spec/v3/code/go/internal/packages"
 	"github.com/elastic/package-spec/v3/code/go/internal/spectypes"
 	"github.com/elastic/package-spec/v3/code/go/pkg/specerrors"
 )
 
 type validator struct {
 	spec             spectypes.ItemSpec
-	pkg              *packages.Package
+	rootFolder       rootFolder
 	folderPath       string
 	warningsAsErrors bool
 	mode             Mode
@@ -29,14 +28,14 @@ type validator struct {
 	totalContents int
 }
 
-func newValidator(spec spectypes.ItemSpec, pkg *packages.Package, warningsAsErrors bool, mode Mode) *validator {
-	return newValidatorForPath(spec, pkg, ".", warningsAsErrors, mode)
+func newValidator(spec spectypes.ItemSpec, r rootFolder, warningsAsErrors bool, mode Mode) *validator {
+	return newValidatorForPath(spec, r, ".", warningsAsErrors, mode)
 }
 
-func newValidatorForPath(spec spectypes.ItemSpec, pkg *packages.Package, folderPath string, warningsAsErrors bool, mode Mode) *validator {
+func newValidatorForPath(spec spectypes.ItemSpec, r rootFolder, folderPath string, warningsAsErrors bool, mode Mode) *validator {
 	return &validator{
 		spec:             spec,
-		pkg:              pkg,
+		rootFolder:       r,
 		folderPath:       folderPath,
 		warningsAsErrors: warningsAsErrors,
 		mode:             mode,
@@ -45,10 +44,10 @@ func newValidatorForPath(spec spectypes.ItemSpec, pkg *packages.Package, folderP
 
 func (v *validator) Validate() specerrors.ValidationErrors {
 	var errs specerrors.ValidationErrors
-	files, err := fs.ReadDir(v.pkg, v.folderPath)
+	files, err := fs.ReadDir(v.rootFolder, v.folderPath)
 	if err != nil {
 		errs = append(errs,
-			specerrors.NewStructuredErrorf("could not read folder [%s]: %w", v.pkg.Path(v.folderPath), err),
+			specerrors.NewStructuredErrorf("could not read folder [%s]: %w", v.rootFolder.Path(v.folderPath), err),
 		)
 		return errs
 	}
@@ -57,7 +56,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 	// this limit in all cases to avoid having to read too many files.
 	if contentsLimit := v.spec.MaxTotalContents(); contentsLimit > 0 && len(files) > contentsLimit {
 		errs = append(errs,
-			specerrors.NewStructuredErrorf("folder [%s] exceeds the limit of %d files", v.pkg.Path(v.folderPath), contentsLimit),
+			specerrors.NewStructuredErrorf("folder [%s] exceeds the limit of %d files", v.rootFolder.Path(v.folderPath), contentsLimit),
 		)
 		return errs
 	}
@@ -66,13 +65,13 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 	switch v.spec.Release() {
 	case "", "ga": // do nothing
 	case "beta":
-		if v.pkg.IsGA() {
+		if v.rootFolder.isGA {
 			errs = append(errs,
-				specerrors.NewStructuredErrorf("spec for [%s] defines beta features which can't be enabled for packages with a stable semantic version", v.pkg.Path(v.folderPath)),
+				specerrors.NewStructuredErrorf("spec for [%s] defines beta features which can't be enabled for packages with a stable semantic version", v.rootFolder.Path(v.folderPath)),
 			)
 		} else {
-			message := fmt.Sprintf("package with non-stable semantic version and active beta features (enabled in [%s]) can't be released as stable version.", v.pkg.Path(v.folderPath))
-			if v.warningsAsErrors || v.pkg.SpecVersion.Major() >= 3 {
+			message := fmt.Sprintf("package with non-stable semantic version and active beta features (enabled in [%s]) can't be released as stable version.", v.rootFolder.Path(v.folderPath))
+			if v.warningsAsErrors || v.rootFolder.specVersion.Major() >= 3 {
 				err = errors.New(message)
 				errs = append(errs, specerrors.NewStructuredError(err, specerrors.CodePrereleaseFeatureOnGAPackage))
 			} else {
@@ -89,7 +88,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 		if isLink, _ := checkLink(fileName); v.mode == BuildMode && isLink {
 			errs = append(errs, specerrors.NewStructuredErrorf(
 				"file %q: .link files are not allowed in built packages",
-				v.pkg.Path(path.Join(v.folderPath, fileName)),
+				v.rootFolder.Path(path.Join(v.folderPath, fileName)),
 			))
 			continue
 		}
@@ -103,11 +102,11 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 		if itemSpec == nil && v.spec.AdditionalContents() {
 			// No spec found for current folder item, but we do allow additional contents in folder.
 			if file.IsDir() {
-				if !v.spec.DevelopmentFolder() && strings.Contains(fileName, "-") {
+				if v.rootFolder.noHyphenInDirNames && !v.spec.DevelopmentFolder() && strings.Contains(fileName, "-") {
 					errs = append(errs,
 						specerrors.NewStructuredErrorf(
 							`file "%s" is invalid: directory name inside package %s contains -: %s`,
-							v.pkg.Path(v.folderPath, fileName), v.pkg.Name, fileName),
+							v.rootFolder.Path(v.folderPath, fileName), v.rootFolder.name, fileName),
 					)
 				}
 			}
@@ -117,7 +116,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 		if itemSpec == nil && !v.spec.AdditionalContents() {
 			// No spec found for current folder item and we do not allow additional contents in folder.
 			errs = append(errs,
-				specerrors.NewStructuredErrorf("item [%s] is not allowed in folder [%s]", fileName, v.pkg.Path(v.folderPath)),
+				specerrors.NewStructuredErrorf("item [%s] is not allowed in folder [%s]", fileName, v.rootFolder.Path(v.folderPath)),
 			)
 			continue
 		}
@@ -133,7 +132,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 			if itemForbiddenInMode(itemSpec, v.mode) {
 				errs = append(errs, specerrors.NewStructuredErrorf(
 					"file %q: %s-only folder is not allowed in %s packages",
-					v.pkg.Path(path.Join(v.folderPath, fileName)),
+					v.rootFolder.Path(path.Join(v.folderPath, fileName)),
 					itemSpec.ValidationMode(),
 					string(v.mode),
 				))
@@ -141,7 +140,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 			}
 
 			subFolderPath := path.Join(v.folderPath, fileName)
-			itemValidator := newValidatorForPath(itemSpec, v.pkg, subFolderPath, v.warningsAsErrors, v.mode)
+			itemValidator := newValidatorForPath(itemSpec, v.rootFolder, subFolderPath, v.warningsAsErrors, v.mode)
 			subErrs := itemValidator.Validate()
 			if len(subErrs) > 0 {
 				errs = append(errs, subErrs...)
@@ -155,7 +154,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 		} else {
 			if itemSpec.IsDir() {
 				errs = append(errs,
-					specerrors.NewStructuredErrorf("[%s] is a file but is expected to be a folder", v.pkg.Path(fileName)),
+					specerrors.NewStructuredErrorf("[%s] is a file but is expected to be a folder", v.rootFolder.Path(fileName)),
 				)
 				continue
 			}
@@ -163,7 +162,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 			if itemForbiddenInMode(itemSpec, v.mode) {
 				errs = append(errs, specerrors.NewStructuredErrorf(
 					"file %q: %s-only file is not allowed in %s packages",
-					v.pkg.Path(path.Join(v.folderPath, fileName)),
+					v.rootFolder.Path(path.Join(v.folderPath, fileName)),
 					itemSpec.ValidationMode(),
 					string(v.mode),
 				))
@@ -171,17 +170,17 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 			}
 
 			itemPath := path.Join(v.folderPath, file.Name())
-			itemValidationErrs := validateFile(itemSpec, v.pkg, itemPath)
+			itemValidationErrs := validateFile(itemSpec, v.rootFolder, itemPath)
 			for _, ive := range itemValidationErrs {
 				errs = append(errs,
-					specerrors.NewStructuredErrorf("file \"%s\" is invalid: %w", v.pkg.Path(itemPath), ive),
+					specerrors.NewStructuredErrorf("file \"%s\" is invalid: %w", v.rootFolder.Path(itemPath), ive),
 				)
 			}
 
-			info, err := fs.Stat(v.pkg, itemPath)
+			info, err := fs.Stat(v.rootFolder, itemPath)
 			if err != nil {
 				errs = append(errs,
-					specerrors.NewStructuredErrorf("failed to obtain file size for \"%s\": %w", v.pkg.Path(itemPath), err),
+					specerrors.NewStructuredErrorf("failed to obtain file size for \"%s\": %w", v.rootFolder.Path(itemPath), err),
 				)
 			} else {
 				v.totalContents++
@@ -192,7 +191,7 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 
 	if sizeLimit := v.spec.MaxTotalSize(); sizeLimit > 0 && v.totalSize > sizeLimit {
 		errs = append(errs,
-			specerrors.NewStructuredErrorf("folder [%s] exceeds the total size limit of %s", v.pkg.Path(v.folderPath), sizeLimit),
+			specerrors.NewStructuredErrorf("folder [%s] exceeds the total size limit of %s", v.rootFolder.Path(v.folderPath), sizeLimit),
 		)
 	}
 
@@ -211,9 +210,9 @@ func (v *validator) Validate() specerrors.ValidationErrors {
 		if !fileFound {
 			var err error
 			if itemSpec.Name() != "" {
-				err = fmt.Errorf("expecting to find [%s] %s in folder [%s]", itemSpec.Name(), itemSpec.Type(), v.pkg.Path(v.folderPath))
+				err = fmt.Errorf("expecting to find [%s] %s in folder [%s]", itemSpec.Name(), itemSpec.Type(), v.rootFolder.Path(v.folderPath))
 			} else if itemSpec.Pattern() != "" {
-				err = fmt.Errorf("expecting to find %s matching pattern [%s] in folder [%s]", itemSpec.Type(), itemSpec.Pattern(), v.pkg.Path(v.folderPath))
+				err = fmt.Errorf("expecting to find %s matching pattern [%s] in folder [%s]", itemSpec.Type(), itemSpec.Pattern(), v.rootFolder.Path(v.folderPath))
 			}
 			errs = append(errs, specerrors.NewStructuredError(err, specerrors.UnassignedCode))
 		}
@@ -228,7 +227,7 @@ func (v *validator) findItemSpec(folderItemName string) (spectypes.ItemSpec, err
 			return itemSpec, nil
 		}
 		if itemSpec.Pattern() != "" {
-			isMatch, err := regexp.MatchString(strings.ReplaceAll(itemSpec.Pattern(), "{PACKAGE_NAME}", v.pkg.Name), folderItemName)
+			isMatch, err := regexp.MatchString(strings.ReplaceAll(itemSpec.Pattern(), "{PACKAGE_NAME}", v.rootFolder.name), folderItemName)
 			if err != nil {
 				return nil, fmt.Errorf("invalid folder item spec pattern: %w", err)
 			}

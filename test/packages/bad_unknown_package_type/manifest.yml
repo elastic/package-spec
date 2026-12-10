@@ -1,0 +1,9 @@
+format_version: 3.6.0
+name: bad_unknown_package_type
+title: Bad Unknown Package Type
+description: Package declaring a type that is not a package type and has no folder spec.
+version: 0.0.1
+type: foobar
+owner:
+  github: elastic/foobar
+  type: community
