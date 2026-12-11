@@ -1,0 +1,40 @@
+- name: data_stream.type
+  type: constant_keyword
+  description: Data stream type.
+- name: data_stream.dataset
+  type: constant_keyword
+  description: Data stream dataset.
+- name: data_stream.namespace
+  type: constant_keyword
+  description: Data stream namespace.
+- name: '@timestamp'
+  type: date
+  description: Event timestamp.
+# Structural nesting: a nested field declared under another nested field.
+- name: events
+  type: nested
+  description: Events.
+  fields:
+    - name: inner
+      type: nested
+      description: Nested inside events.
+# Dotted siblings: two separate entries that describe the same nesting.
+- name: attributes
+  type: nested
+  description: Attributes.
+- name: attributes.items
+  type: nested
+  description: Nested inside attributes.
+# Flat copies of nested fields, which columnar index modes reject.
+- name: links
+  type: nested
+  include_in_parent: true
+  description: Copied into the parent document.
+- name: hops
+  type: nested
+  include_in_root: true
+  description: Copied into the root document.
+- name: tags
+  type: nested
+  include_in_parent: false
+  description: Not copied, so accepted.
