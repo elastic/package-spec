@@ -318,17 +318,17 @@ way to run them locally is with `elastic-package stack`:
 ```bash
 # Start a local stack (run from the compliance/ directory)
 cd compliance
-go run github.com/elastic/elastic-package stack up -d --version 9.6.0-SNAPSHOT
+go run github.com/elastic/elastic-package stack up -d --version 9.7.0-SNAPSHOT
 
 # Export stack connection env vars into the current shell
 eval $(go run github.com/elastic/elastic-package stack shellinit)
 cd ..
 
-# Run compliance tests against spec version 3.7.1
-TEST_SPEC_VERSION=3.7.1 make -C compliance test
+# Run compliance tests against spec version 3.7.2
+TEST_SPEC_VERSION=3.7.2 make -C compliance test
 
 # Run only specific feature files (comma-separated, paths relative to compliance/)
-TEST_SPEC_VERSION=3.7.1 TEST_SPEC_FEATURES=features/basic.feature,features/package-dependencies.feature make -C compliance test
+TEST_SPEC_VERSION=3.7.2 TEST_SPEC_FEATURES=features/basic.feature,features/package-dependencies.feature make -C compliance test
 
 # Stop the stack when done
 cd compliance && go run github.com/elastic/elastic-package stack down
@@ -343,7 +343,7 @@ export ELASTICSEARCH_USERNAME=elastic
 export ELASTICSEARCH_PASSWORD=changeme
 export KIBANA_HOST=https://localhost:5601
 export CA_CERT=/path/to/ca.crt  # only if needed
-TEST_SPEC_VERSION=3.7.1 make -C compliance test
+TEST_SPEC_VERSION=3.7.2 make -C compliance test
 ```
 
 CI version combinations (stack version ↔ spec version) are in
@@ -489,12 +489,12 @@ func TestValidateMyRule(t *testing.T) {
 	}{
 		"valid": {
 			manifest: `name: test
-format_version: 3.7.1`,
+format_version: 3.7.2`,
 			expectError: false,
 		},
 		"invalid": {
 			manifest: `name: test
-format_version: 3.7.1
+format_version: 3.7.2
 invalid_field: value`,
 			expectError: true,
 			errorContains: "invalid_field",
