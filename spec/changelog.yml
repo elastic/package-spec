@@ -12,6 +12,10 @@
     - description: "Add support for Kibana `workflow` assets in integration packages. Workflows must set `enabled: false`. Available for all format versions; ignored by Kibana versions before 9.7.0."
       type: enhancement
       link: https://github.com/elastic/package-spec/pull/1271
+    # Pending on a Kibana reader of the catalog folder: https://github.com/elastic/kibana/pull/309664
+    - description: "Add an optional `catalog/` folder to content packages, for a catalog of connector definitions: a `manifest.json` with SHA-256 content hashes, one folder per connector id with a definition file per version, and SVG icons. Available from format version 3.8.0."
+      type: enhancement
+      link: https://github.com/elastic/package-spec/pull/1318
 - version: 3.7.2
   changes:
     - description: Allow `discovery` in integration package manifests, with the same schema as content packages.

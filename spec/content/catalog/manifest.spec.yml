@@ -1,0 +1,73 @@
+##
+## Describes the specification for the manifest.json file of a package's catalog folder
+##
+spec:
+  type: object
+  properties:
+    catalogVersion:
+      description: The version of the catalog. It is the version of the package that holds it.
+      $ref: "../../integration/manifest.spec.yml#/definitions/version"
+    connectors:
+      description: The connector definitions of the catalog.
+      type: array
+      items:
+        type: object
+        properties:
+          id:
+            description: The connector id.
+            type: string
+            minLength: 1
+            examples:
+              - .abuseipdb
+          version:
+            description: The version of the definition, as a semantic version without a pre-release label.
+            type: string
+            pattern: '^\d+\.\d+\.\d+$'
+            examples:
+              - 1.0.0
+          definitionUrl:
+            description: The path of the definition file, relative to the catalog folder.
+            type: string
+            pattern: '^definitions/[a-z0-9][a-z0-9_.-]*/\d+\.\d+\.\d+\.yaml$'
+            examples:
+              - definitions/abuseipdb/1.0.0.yaml
+          contentHash:
+            description: The hash of the definition file.
+            $ref: "#/definitions/content_hash"
+        required:
+          - id
+          - version
+          - definitionUrl
+          - contentHash
+    typeMetadata:
+      description: Metadata of the connector types, by connector id.
+      type: object
+      additionalProperties:
+        type: object
+        properties:
+          icon:
+            description: The icon of the connector type.
+            type: object
+            properties:
+              path:
+                description: The path of the icon file, relative to the catalog folder.
+                type: string
+                pattern: '^icons/[a-z0-9][a-z0-9_.-]*\.svg$'
+                examples:
+                  - icons/abuseipdb.svg
+              contentHash:
+                description: The hash of the icon file.
+                $ref: "#/definitions/content_hash"
+            required:
+              - path
+              - contentHash
+  required:
+    - catalogVersion
+    - connectors
+  definitions:
+    content_hash:
+      description: A SHA-256 hash, as `sha256:` followed by 64 hexadecimal digits.
+      type: string
+      pattern: '^sha256:[a-fA-F0-9]{64}$'
+      examples:
+        - sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855

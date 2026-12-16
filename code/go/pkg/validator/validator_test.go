@@ -54,6 +54,7 @@ func Test_ValidateFromPath(t *testing.T) {
 		"good_integration_template_paths":        {},
 		"good_content":                           {},
 		"good_content_with_dev":                  {},
+		"good_content_catalog":                   {},
 		"good_integration_with_dev_tools":        {},
 		"good_lookup_index":                      {},
 		"good_alert_rule_templates":              {},
@@ -633,6 +634,14 @@ func Test_ValidateFromPath(t *testing.T) {
 			"elasticsearch/esql_view/whitespace_query.yml",
 			[]string{"query must not be empty or whitespace-only (SVR00013)"},
 		},
+		"bad_content_catalog_hash": {
+			"catalog/manifest.json",
+			[]string{"field connectors.0.contentHash: Does not match pattern '^sha256:[a-fA-F0-9]{64}$'"},
+		},
+		"bad_content_catalog_path": {
+			"catalog/manifest.json",
+			[]string{"field connectors.0.definitionUrl: Does not match pattern '^definitions/[a-z0-9][a-z0-9_.-]*/\\d+\\.\\d+\\.\\d+\\.yaml$'"},
+		},
 		"bad_content_duplicate_tags": {
 			"kibana/tags.yml",
 			[]string{"duplicate tag name 'Tag One' found (SVR00007)"},
@@ -898,12 +907,41 @@ func TestValidateItemNotAllowed(t *testing.T) {
 				"deploy",
 			},
 		},
+		"bad_content_catalog_extra_file": {
+			"catalog": []string{
+				"notes.txt",
+			},
+		},
 	}
 
 	for pkgName, invalidItemsPerFolder := range tests {
 		t.Run(pkgName, func(t *testing.T) {
 			t.Parallel()
 			requireErrorMessage(t, pkgName, invalidItemsPerFolder, "item [%s] is not allowed in folder [%s/%s]")
+		})
+	}
+}
+
+func TestValidateContentCatalog(t *testing.T) {
+	tests := map[string]string{
+		"bad_content_catalog_no_manifest": "expecting to find [manifest.json] file in folder [%s/catalog]",
+		"bad_content_catalog_old_format":  "item [catalog] is not allowed in folder [%s]",
+	}
+
+	for pkgName, expectedErrorMessage := range tests {
+		t.Run(pkgName, func(t *testing.T) {
+			pkgRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", pkgName)
+
+			errs := ValidateFromPath(pkgRootPath)
+			require.Error(t, errs)
+			vErrs, ok := errs.(specerrors.ValidationErrors)
+			require.True(t, ok)
+
+			var errMessages []string
+			for _, vErr := range vErrs {
+				errMessages = append(errMessages, vErr.Error())
+			}
+			require.Equal(t, []string{fmt.Sprintf(expectedErrorMessage, pkgRootPath)}, errMessages)
 		})
 	}
 }

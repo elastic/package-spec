@@ -1,0 +1,19 @@
+{
+  "catalogVersion": "0.1.0",
+  "connectors": [
+    {
+      "id": ".abuseipdb",
+      "version": "1.0.0",
+      "definitionUrl": "definitions/abuseipdb/1.0.0.yaml",
+      "contentHash": "sha256:dbcc540a89d28b2b1933a88b30ddd053ab5f25cc1e6a0846abd4e5622d2ea47c"
+    }
+  ],
+  "typeMetadata": {
+    ".abuseipdb": {
+      "icon": {
+        "path": "icons/abuseipdb.svg",
+        "contentHash": "sha256:96686f02fad442a118ca1665c7cca0c8984904eb1842fe5dd3df807d17d10fdf"
+      }
+    }
+  }
+}
