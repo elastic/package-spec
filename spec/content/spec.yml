@@ -70,17 +70,8 @@ spec:
       required: false
       validationMode: build
       $ref: "../integration/group.spec.yml"
-    - description: Folder containing a catalog of connector definitions, read by Kibana
-      type: folder
-      name: catalog
-      required: false
-      $ref: "./catalog/spec.yml"
 
 versions:
-  - before: 3.8.0
-    patch:
-      - op: remove
-        path: "/contents/10" # remove catalog spec
   - before: 3.6.0
     patch:
       - op: remove
