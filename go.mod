@@ -6,7 +6,7 @@ require (
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/PaesslerAG/jsonpath v0.1.1
 	github.com/aymerick/raymond v2.0.2+incompatible
-	github.com/boumenot/gocover-cobertura v1.5.0
+	github.com/boumenot/gocover-cobertura v1.6.0
 	github.com/creasty/defaults v1.11.0
 	github.com/elastic/go-licenser v0.4.2
 	github.com/elastic/gojsonschema v1.2.2
@@ -40,7 +40,7 @@ require (
 	github.com/otiai10/mint v1.6.3 // indirect
 	github.com/stretchr/objx v0.5.3 // indirect
 	github.com/xeipuuv/gojsonpointer v0.0.0-20190905194746-02993c407bfb // indirect
-	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/exp/typeparams v0.0.0-20231108232855-2478ac86f678 // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
