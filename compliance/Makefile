@@ -1,5 +1,3 @@
-CODE_COVERAGE_REPORT_FOLDER = $(PWD)/build/test-coverage
-CODE_COVERAGE_REPORT_NAME_UNIT = $(CODE_COVERAGE_REPORT_FOLDER)/coverage-unit-report
 TEST_RESULTS_FOLDER = $(PWD)/build/test-results
 
 golicenser_cmd = go run github.com/elastic/go-licenser
@@ -34,9 +32,6 @@ check-license:
 check-spec:
 	@$(golicenser_cmd) -license Elastic
 
-$(CODE_COVERAGE_REPORT_NAME_UNIT):
-	mkdir -p $@
-
 $(TEST_RESULTS_FOLDER):
 	mkdir -p $@
 
@@ -44,5 +39,5 @@ $(TEST_RESULTS_FOLDER):
 test:
 	@go test -v ./...
 
-test-ci: $(CODE_COVERAGE_REPORT_NAME_UNIT) $(TEST_RESULTS_FOLDER)
+test-ci: $(TEST_RESULTS_FOLDER)
 	@$(gotestsum_cmd) --junitfile "$(TEST_RESULTS_FOLDER)/TEST-unit.xml" -- -count=1 ./...
