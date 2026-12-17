@@ -37,7 +37,7 @@ check-license:
 check-spec:
 	@$(golicenser_cmd) -license Elastic
 
-$(CODE_COVERAGE_REPORT_NAME_UNIT):
+$(CODE_COVERAGE_REPORT_FOLDER):
 	mkdir -p $@
 
 $(TEST_RESULTS_FOLDER):
@@ -50,6 +50,6 @@ test:
 	# does not invalidate the cache so having the -count=1 to invalidate the test cache is useful.
 	@go test -v ./... -count=1
 
-test-ci: $(CODE_COVERAGE_REPORT_NAME_UNIT) $(TEST_RESULTS_FOLDER)
+test-ci: $(CODE_COVERAGE_REPORT_FOLDER) $(TEST_RESULTS_FOLDER)
 	@$(gotestsum_cmd) --junitfile "$(TEST_RESULTS_FOLDER)/TEST-unit.xml" -- -count=1 -coverprofile=$(CODE_COVERAGE_REPORT_NAME_UNIT).out ./...
 	@$(gocobertura_cmd) < $(CODE_COVERAGE_REPORT_NAME_UNIT).out > $(CODE_COVERAGE_REPORT_NAME_UNIT).xml
