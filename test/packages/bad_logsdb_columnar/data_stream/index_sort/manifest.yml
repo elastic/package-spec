@@ -1,4 +1,4 @@
-title: doc_values and store
+title: Invalid index sort
 type: logs
 streams:
   - input: logfile
@@ -11,3 +11,11 @@ streams:
         multi: true
         default:
           - /var/log/*.log
+elasticsearch:
+  index_template:
+    settings:
+      index:
+        sort:
+          field:
+            - message
+            - host.name

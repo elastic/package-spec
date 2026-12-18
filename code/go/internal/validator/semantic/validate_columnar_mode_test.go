@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -381,7 +382,7 @@ func TestValidateColumnarIndexSort(t *testing.T) {
 			title: "missing @timestamp",
 			sort:  &columnarIndexSort{Field: []string{"host.name"}},
 			want: []string{
-				`file "ds/manifest.yml" is invalid: index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective (SVR00016)`,
+				`file "ds/manifest.yml" is invalid: index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective (SVR00015)`,
 			},
 		},
 		{
@@ -533,7 +534,7 @@ elasticsearch:
 `,
 			want: []string{
 				`file "ds/manifest.yml" is invalid: index.sort field "host.name": index sort fields must be defined in the data stream fields`,
-				`file "ds/manifest.yml" is invalid: index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective (SVR00016)`,
+				`file "ds/manifest.yml" is invalid: index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective (SVR00015)`,
 			},
 		},
 	}
@@ -678,4 +679,44 @@ func TestValidateColumnarModeConstraints(t *testing.T) {
 			assert.Equal(t, c.want, messages)
 		})
 	}
+}
+
+type backslashPathFS struct {
+	fstest.MapFS
+	root string
+}
+
+func (b backslashPathFS) Path(names ...string) string {
+	parts := []string{b.root}
+	for _, n := range names {
+		parts = append(parts, strings.ReplaceAll(n, "/", `\`))
+	}
+	return strings.Join(parts, `\`)
+}
+
+func TestValidateColumnarManifestPathFormatting(t *testing.T) {
+	t.Run("package manifest parse error uses unescaped path quotes", func(t *testing.T) {
+		fsys := backslashPathFS{
+			root: `C:\pkg`,
+			MapFS: fstest.MapFS{
+				"manifest.yml": &fstest.MapFile{Data: []byte(":\tinvalid")},
+			},
+		}
+		errs := ValidateColumnarModeConstraints(fsys)
+		require.Len(t, errs, 1)
+		assert.Contains(t, errs[0].Error(), `failed to parse manifest in "C:\pkg\manifest.yml":`)
+	})
+
+	t.Run("data stream manifest parse error uses unescaped path quotes", func(t *testing.T) {
+		fsys := backslashPathFS{
+			root: `C:\pkg`,
+			MapFS: fstest.MapFS{
+				"manifest.yml":                &fstest.MapFile{Data: []byte("type: integration\nelasticsearch:\n  logsdb_columnar: opt_in\n")},
+				"data_stream/ds/manifest.yml": &fstest.MapFile{Data: []byte(":\tinvalid")},
+			},
+		}
+		errs := ValidateColumnarModeConstraints(fsys)
+		require.Len(t, errs, 1)
+		assert.Contains(t, errs[0].Error(), `failed to parse data stream manifest in "C:\pkg\data_stream\ds\manifest.yml":`)
+	})
 }

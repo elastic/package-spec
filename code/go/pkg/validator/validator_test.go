@@ -1423,7 +1423,7 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 		"good_logsdb_columnar_opt_in":          {},
 		"good_logsdb_columnar_stream_override": {},
 		"good_logsdb_columnar_metrics_ignored": {},
-		"bad_columnar_manifest": {
+		"bad_logsdb_columnar": {
 			"data_stream/copy_to/fields/base-fields.yml": {
 				`field "short_message": copy_to is not supported in columnar index modes, it prevents synthetic source reconstruction; use an ingest pipeline to copy the value instead`,
 			},
@@ -1438,7 +1438,7 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 			"data_stream/runtime_field/fields/base-fields.yml": {
 				`field "computed": mapping-level runtime fields are not supported in columnar index modes; compute the field in an ingest pipeline or use a search-request runtime field instead`,
 			},
-			"data_stream/doc_values_store/fields/base-fields.yml": {
+			"data_stream/store_true/fields/base-fields.yml": {
 				`field "message": store: true is not supported in columnar index modes, which read every field from doc values`,
 				`field "message.raw": store: true is not supported in columnar index modes, which read every field from doc values`,
 			},
@@ -1451,6 +1451,7 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 			"data_stream/index_sort/manifest.yml": {
 				`index.sort field "message": index sort fields must have doc values (type "text")`,
 				`index.sort field "host.name": index sort fields must be defined in the data stream fields`,
+				`index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective (SVR00015)`,
 			},
 			"data_stream/index_mode/manifest.yml": {
 				`elasticsearch.index_mode and elasticsearch.logsdb_columnar cannot both be set; logsdb_columnar only applies when index_mode is unset`,
@@ -1489,6 +1490,25 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 			assert.ElementsMatch(t, expectedErrMessages, errMessages)
 		})
 	}
+
+	t.Run("SVR00015_can_be_excluded_via_validation_config", func(t *testing.T) {
+		pkgRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_logsdb_columnar")
+		errs := ValidateFromPath(pkgRootPath)
+		vErrs, ok := errs.(specerrors.ValidationErrors)
+		require.True(t, ok)
+
+		filter := specerrors.NewFilter(&specerrors.ConfigFilter{
+			Errors: specerrors.Processors{
+				ExcludeChecks: []string{"SVR00015"},
+			},
+		})
+		result, err := filter.Run(vErrs)
+		require.NoError(t, err)
+		assert.Empty(t, result.UnusedProcessors)
+		require.Error(t, result.Removed)
+		assert.Contains(t, result.Removed.Error(), "(SVR00015)")
+		assert.NotContains(t, result.Processed.Error(), "(SVR00015)")
+	})
 }
 
 func TestValidateWorkflows(t *testing.T) {

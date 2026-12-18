@@ -170,7 +170,7 @@ func readPackageColumnarReadiness(fsys fspath.FS) (string, error) {
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("failed to read manifest in %q: %w", fsys.Path("manifest.yml"), err)
+		return "", fmt.Errorf(`failed to read manifest in "%s": %w`, fsys.Path("manifest.yml"), err)
 	}
 
 	var manifest struct {
@@ -179,7 +179,7 @@ func readPackageColumnarReadiness(fsys fspath.FS) (string, error) {
 		} `yaml:"elasticsearch"`
 	}
 	if err := yaml.Unmarshal(d, &manifest); err != nil {
-		return "", fmt.Errorf("failed to parse manifest in %q: %w", fsys.Path("manifest.yml"), err)
+		return "", fmt.Errorf(`failed to parse manifest in "%s": %w`, fsys.Path("manifest.yml"), err)
 	}
 	return manifest.Elasticsearch.LogsDBColumnar, nil
 }
@@ -217,10 +217,10 @@ func readDataStreamColumnarManifest(fsys fspath.FS, manifestPath string) (column
 		return manifest, nil
 	}
 	if err != nil {
-		return manifest, fmt.Errorf("failed to read data stream manifest in %q: %w", fsys.Path(manifestPath), err)
+		return manifest, fmt.Errorf(`failed to read data stream manifest in "%s": %w`, fsys.Path(manifestPath), err)
 	}
 	if err := yaml.Unmarshal(d, &manifest); err != nil {
-		return manifest, fmt.Errorf("failed to parse data stream manifest in %q: %w", fsys.Path(manifestPath), err)
+		return manifest, fmt.Errorf(`failed to parse data stream manifest in "%s": %w`, fsys.Path(manifestPath), err)
 	}
 	return manifest, nil
 }
@@ -520,8 +520,8 @@ func (m columnarDynamicMapping) storesField() bool {
 
 // validateColumnarIndexSort validates elasticsearch.index_template.settings.index.sort against
 // the data stream field definitions. Elasticsearch does not require @timestamp in a custom sort,
-// but most queries filter on a time range, so a sort that leaves it out is reported with its
-// own code (SVR00016).
+// but most queries filter on a time range, so a sort that leaves it out is reported as a
+// filterable error (SVR00015).
 func validateColumnarIndexSort(manifestPath string, sort *columnarIndexSort, streamFields *columnarStreamFields) specerrors.ValidationErrors {
 	if sort == nil || len(sort.Field) == 0 {
 		return nil

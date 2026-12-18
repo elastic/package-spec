@@ -294,8 +294,8 @@ spec:
         Index mode to use. Index mode can be used to enable use case specific functionalities.
         This setting must be installed in the composable index template, not in the package component templates.
         `index_mode` declares a fixed mode the user cannot change (`time_series`). When unset, the Elasticsearch
-        default applies (LogsDB for logs data streams on 9.x and serverless); use `elasticsearch.logsdb_columnar`
-        to offer or default to the columnar mode.
+        default applies (LogsDB for logs data streams on 9.x and serverless); in integration packages, use
+        `elasticsearch.logsdb_columnar` to offer or default to the columnar mode.
       type: string
       enum:
       - "time_series" # Enables time series data streams https://www.elastic.co/guide/en/elasticsearch/reference/master/tsds.html
@@ -747,8 +747,9 @@ spec:
             Overrides the package-level `elasticsearch.logsdb_columnar` for this data stream; see the package
             manifest for the meaning of `opt_in` and `default`. When absent, the package-level value applies.
 
-            `unsupported`: the data stream stays on the Elasticsearch default (LogsDB) even when the package
-            declares readiness.
+            `unsupported`: marks the data stream as not ready for `logsdb_columnar` even when the package sets
+            a default, excluding it from columnar validation (Fleet keeps the package on LogsDB until all of its
+            `type: logs` data streams are ready).
 
             Only supported on `type: logs` data streams, and only when `index_mode` is unset; either
             combination is a validation error.
