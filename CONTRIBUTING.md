@@ -80,6 +80,12 @@ Currently, the following custom formats are available:
 * `data-stream-name`: Name of a data stream. The format checker verifies if the data stream exists.
 
 
+## AI-assisted contributions
+
+AI-assisted contributions are welcome and held to the same bar as any other. Read
+[AI.md](AI.md) before opening a pull request that was written with the help of an AI tool, and
+fill in the **Generative AI disclosure** section of [the PR template](.github/PULL_REQUEST_TEMPLATE.md).
+
 ## Agent-assisted PR review
 
 Maintainers and contributors can use the in-repository Agent Skill for a structured pre-merge checklist: [.agents/skills/review-pr/SKILL.md](.agents/skills/review-pr/SKILL.md). Detailed contribution rules and examples live in [AGENTS.md](AGENTS.md).
