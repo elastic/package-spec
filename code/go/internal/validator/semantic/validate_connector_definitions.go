@@ -15,7 +15,7 @@ import (
 	"github.com/elastic/package-spec/v3/code/go/pkg/specerrors"
 )
 
-const connectorDefinitionsFolder = "kibana/connector"
+const connectorDefinitionsFolder = "kibana/connector_type"
 
 type connectorDefinition struct {
 	ID      string `yaml:"id"`
@@ -23,7 +23,7 @@ type connectorDefinition struct {
 }
 
 // ValidateConnectorDefinitions checks that each connector definition in
-// kibana/connector/<id>/<version>.yaml declares the id and version its path
+// kibana/connector_type/<id>/<version>.yaml declares the id and version its path
 // names. The id in the folder name drops the leading dot of the connector id.
 //
 // Connectors are pinned to the version they were created with, so a definition
@@ -94,7 +94,7 @@ func ValidateConnectorOnlyPackage(fsys fspath.FS) specerrors.ValidationErrors {
 	var errs specerrors.ValidationErrors
 	if entries, err := fs.ReadDir(fsys, "kibana"); err == nil {
 		for _, entry := range entries {
-			if entry.Name() == "connector" {
+			if entry.Name() == "connector_type" {
 				continue
 			}
 			errs = append(errs, specerrors.NewStructuredErrorf(

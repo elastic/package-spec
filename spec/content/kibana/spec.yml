@@ -74,9 +74,9 @@ spec:
       pattern: '^{PACKAGE_NAME}-.+\.json$'
       forbiddenPatterns:
         - '^.+-(ecs|ECS)\.json$' # ECS suffix is forbidden
-  - description: Folder containing connector definitions. Each connector has a folder named after its id without the leading dot.
+  - description: Folder containing connector type definitions. Each connector has a folder named after its id without the leading dot.
     type: folder
-    name: connector
+    name: connector_type
     required: false
     additionalContents: false
     contents:

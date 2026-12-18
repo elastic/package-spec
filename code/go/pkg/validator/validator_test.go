@@ -863,7 +863,7 @@ func Test_ValidateFromPath_alertRuleTemplateInvalidJSON(t *testing.T) {
 
 func Test_ValidateFromPath_badContentConnector(t *testing.T) {
 	pkgRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_content_connector")
-	connectors := filepath.Join(pkgRootPath, "kibana", "connector")
+	connectors := filepath.Join(pkgRootPath, "kibana", "connector_type")
 	expected := []string{
 		fmt.Sprintf("item [dash-in-name] is not allowed in folder [%s]", connectors),
 		fmt.Sprintf("item [notes.txt] is not allowed in folder [%s]", filepath.Join(connectors, "extra_file")),
@@ -925,7 +925,7 @@ func TestValidateItemNotAllowed(t *testing.T) {
 		},
 		"bad_content_connector_old_format": {
 			"kibana": []string{
-				"connector",
+				"connector_type",
 			},
 		},
 	}
