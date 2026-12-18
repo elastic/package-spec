@@ -120,7 +120,7 @@ func TestValidateConnectorOnlyPackage(t *testing.T) {
 
 			require.Len(t, errs, len(testCase.expectedErrContains))
 			for _, want := range testCase.expectedErrContains {
-				assert.ErrorContains(t, errs, want)
+				assert.ErrorContains(t, errs, filepath.FromSlash(want))
 			}
 		})
 	}
