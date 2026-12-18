@@ -1432,7 +1432,7 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 			},
 			"data_stream/dynamic/fields/base-fields.yml": {
 				`field "metadata": enabled: false is not supported in columnar index modes, which have no stored _source to keep the object in`,
-				`field "extra": dynamic: false is not supported in columnar index modes, which have no stored _source to keep unmapped fields in`,
+				`field "extra": dynamic: false is not supported in columnar index modes; map open-ended objects as flattened or enumerate their fields`,
 				`field "computed": dynamic: runtime is not supported in columnar index modes, which have no stored _source to load runtime fields from`,
 			},
 			"data_stream/runtime_field/fields/base-fields.yml": {
@@ -1449,7 +1449,7 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 				`field "hops": include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead`,
 			},
 			"data_stream/index_sort/manifest.yml": {
-				`index.sort field "message": index sort fields must have doc values (type "text")`,
+				`index.sort field "message": field type is not supported in index.sort (type "text")`,
 				`index.sort field "host.name": index sort fields must be defined in the data stream fields`,
 				`index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective (SVR00015)`,
 			},

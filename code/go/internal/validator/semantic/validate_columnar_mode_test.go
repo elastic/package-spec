@@ -150,6 +150,22 @@ func TestValidateColumnarField(t *testing.T) {
 			wantCode: specerrors.UnassignedCode,
 		},
 		{
+			title: "copy_to on a multi-field is a hard error",
+			f: field{Name: "message", Type: "text", MultiFields: fields{
+				{Name: "raw", Type: "keyword", CopyTo: "full_text"},
+			}},
+			wantErr:  errColumnarCopyTo,
+			wantCode: specerrors.UnassignedCode,
+		},
+		{
+			title: "custom normalizer on a multi-field is a hard error",
+			f: field{Name: "message", Type: "text", MultiFields: fields{
+				{Name: "raw", Type: "keyword", Normalizer: "my_norm"},
+			}},
+			wantErr:  errColumnarNormalizer,
+			wantCode: specerrors.UnassignedCode,
+		},
+		{
 			title: "store false is accepted",
 			f:     field{Name: "message", Type: "text", Store: boolPtr(false)},
 		},
@@ -332,12 +348,23 @@ func TestColumnarNestedInNested(t *testing.T) {
 func TestValidateColumnarIndexSort(t *testing.T) {
 	streamFields := newColumnarStreamFields()
 	streamFields.defined = map[string]columnarFieldInfo{
-		"@timestamp":      {fieldType: "date"},
-		"host.name":       {fieldType: "keyword"},
-		"organization.id": {}, // declared with external: ecs, no local type
-		"message":         {fieldType: "text"},
-		"labels":          {fieldType: "object"},
-		"event.original":  {fieldType: "keyword", docValues: boolPtr(false)},
+		"@timestamp":          {fieldType: "date"},
+		"host.name":           {fieldType: "keyword"},
+		"organization.id":     {}, // declared with external: ecs, no local type
+		"message":             {fieldType: "text"},
+		"labels":              {fieldType: "object"},
+		"data_stream.dataset": {fieldType: "constant_keyword"},
+		"event.alias":         {fieldType: "alias"},
+		"client.geo.location": {fieldType: "geo_point"},
+		"latency_half":        {fieldType: "half_float"},
+		"cost_scaled":         {fieldType: "scaled_float"},
+		"semantic_body":       {fieldType: "semantic_text"},
+		"port_range":          {fieldType: "integer_range"},
+		"event.original":      {fieldType: "keyword", docValues: boolPtr(false)},
+		"events.action":       {fieldType: "keyword"},
+	}
+	streamFields.nested = []columnarNestedField{
+		{name: "events", filePath: "fields.yml"},
 	}
 
 	cases := []struct {
@@ -347,6 +374,10 @@ func TestValidateColumnarIndexSort(t *testing.T) {
 	}{
 		{
 			title: "no sort settings",
+		},
+		{
+			title: "empty sort struct",
+			sort:  &columnarIndexSort{},
 		},
 		{
 			title: "valid sort",
@@ -364,11 +395,29 @@ func TestValidateColumnarIndexSort(t *testing.T) {
 			},
 		},
 		{
-			title: "type without doc values",
-			sort:  &columnarIndexSort{Field: []string{"message", "labels", "@timestamp"}},
+			title: "unsortable field types",
+			sort: &columnarIndexSort{Field: []string{
+				"message",
+				"labels",
+				"data_stream.dataset",
+				"event.alias",
+				"client.geo.location",
+				"latency_half",
+				"cost_scaled",
+				"semantic_body",
+				"port_range",
+				"@timestamp",
+			}},
 			want: []string{
-				`file "ds/manifest.yml" is invalid: index.sort field "message": index sort fields must have doc values (type "text")`,
-				`file "ds/manifest.yml" is invalid: index.sort field "labels": index sort fields must have doc values (type "object")`,
+				`file "ds/manifest.yml" is invalid: index.sort field "message": field type is not supported in index.sort (type "text")`,
+				`file "ds/manifest.yml" is invalid: index.sort field "labels": field type is not supported in index.sort (type "object")`,
+				`file "ds/manifest.yml" is invalid: index.sort field "data_stream.dataset": field type is not supported in index.sort (type "constant_keyword")`,
+				`file "ds/manifest.yml" is invalid: index.sort field "event.alias": field type is not supported in index.sort (type "alias")`,
+				`file "ds/manifest.yml" is invalid: index.sort field "client.geo.location": field type is not supported in index.sort (type "geo_point")`,
+				`file "ds/manifest.yml" is invalid: index.sort field "latency_half": field type is not supported in index.sort (type "half_float")`,
+				`file "ds/manifest.yml" is invalid: index.sort field "cost_scaled": field type is not supported in index.sort (type "scaled_float")`,
+				`file "ds/manifest.yml" is invalid: index.sort field "semantic_body": field type is not supported in index.sort (type "semantic_text")`,
+				`file "ds/manifest.yml" is invalid: index.sort field "port_range": field type is not supported in index.sort (type "integer_range")`,
 			},
 		},
 		{
@@ -376,6 +425,13 @@ func TestValidateColumnarIndexSort(t *testing.T) {
 			sort:  &columnarIndexSort{Field: []string{"event.original", "@timestamp"}},
 			want: []string{
 				`file "ds/manifest.yml" is invalid: index.sort field "event.original": index sort fields must have doc values (type "keyword")`,
+			},
+		},
+		{
+			title: "field inside nested object",
+			sort:  &columnarIndexSort{Field: []string{"events.action", "@timestamp"}},
+			want: []string{
+				`file "ds/manifest.yml" is invalid: index.sort field "events.action": index sort cannot target fields inside a nested object (nested field "events")`,
 			},
 		},
 		{
@@ -390,6 +446,13 @@ func TestValidateColumnarIndexSort(t *testing.T) {
 			sort:  &columnarIndexSort{Field: []string{"host.name", "@timestamp"}, Order: []string{"asc"}},
 			want: []string{
 				`file "ds/manifest.yml" is invalid: index.sort.order must have one entry per index.sort.field (2 fields, 1 orders)`,
+			},
+		},
+		{
+			title: "order set without field",
+			sort:  &columnarIndexSort{Order: []string{"desc"}},
+			want: []string{
+				`file "ds/manifest.yml" is invalid: index.sort.order must have one entry per index.sort.field (0 fields, 1 orders)`,
 			},
 		},
 	}
@@ -416,6 +479,69 @@ func TestValidateColumnarIndexSortImplicitFields(t *testing.T) {
 	errs = validateColumnarIndexSort("ds/manifest.yml", &columnarIndexSort{Field: []string{"host.name", "@timestamp"}}, streamFields)
 	require.Len(t, errs, 1)
 	assert.ErrorIs(t, errs[0], errColumnarSortFieldUndefined)
+}
+
+func TestValidateColumnarIndexSortAllFieldTypes(t *testing.T) {
+	sortableTypes := []string{
+		"boolean",
+		"byte",
+		"short",
+		"integer",
+		"long",
+		"unsigned_long",
+		"float",
+		"double",
+		"date",
+		"date_nanos",
+		"keyword",
+		"ip",
+		"binary",
+		"version",
+	}
+	unsortableTypes := []string{
+		"aggregate_metric_double",
+		"alias",
+		"histogram",
+		"constant_keyword",
+		"text",
+		"match_only_text",
+		"half_float",
+		"scaled_float",
+		"integer_range",
+		"float_range",
+		"long_range",
+		"double_range",
+		"date_range",
+		"ip_range",
+		"group",
+		"geo_point",
+		"object",
+		"nested",
+		"flattened",
+		"wildcard",
+		"counted_keyword",
+		"semantic_text",
+		"geo_shape",
+	}
+
+	for _, ft := range sortableTypes {
+		t.Run("sortable_"+ft, func(t *testing.T) {
+			sf := newColumnarStreamFields()
+			sf.defined["f"] = columnarFieldInfo{fieldType: ft}
+			errs := validateColumnarIndexSort("ds/manifest.yml", &columnarIndexSort{Field: []string{"f", "@timestamp"}}, sf)
+			assert.Empty(t, errs)
+		})
+	}
+
+	for _, ft := range unsortableTypes {
+		t.Run("unsortable_"+ft, func(t *testing.T) {
+			sf := newColumnarStreamFields()
+			sf.defined["f"] = columnarFieldInfo{fieldType: ft}
+			errs := validateColumnarIndexSort("ds/manifest.yml", &columnarIndexSort{Field: []string{"f", "@timestamp"}}, sf)
+			require.Len(t, errs, 1)
+			assert.Contains(t, errs[0].Error(), `field type is not supported in index.sort (type "`+ft+`")`)
+		})
+	}
 }
 
 func TestColumnarStringListUnmarshal(t *testing.T) {
@@ -458,7 +584,7 @@ elasticsearch:
 `,
 			want: []string{
 				`file "ds/manifest.yml" is invalid: elasticsearch.index_template.mappings: ` +
-					`dynamic: false is not supported in columnar index modes, which have no stored _source to keep unmapped fields in`,
+					`dynamic: false is not supported in columnar index modes; map open-ended objects as flattened or enumerate their fields`,
 			},
 		},
 		{
@@ -649,6 +775,20 @@ func TestValidateColumnarModeConstraints(t *testing.T) {
 					"manifest.yml":           "title: Metrics\ntype: metrics\n",
 					"fields/base-fields.yml": blockerFields,
 				},
+			},
+		},
+		{
+			title:           "sortable multi_fields are accepted in index.sort while disabled doc_values multi_fields are rejected",
+			packageManifest: "type: integration\nelasticsearch:\n  logsdb_columnar: opt_in\n",
+			dataStreams: map[string]map[string]string{
+				"logs": {
+					"manifest.yml": logsStreamManifest +
+						"elasticsearch:\n  index_template:\n    settings:\n      index:\n        sort:\n          field:\n            - message.raw\n            - message.exact\n            - \"@timestamp\"\n",
+					"fields/base-fields.yml": "- name: message\n  type: text\n  multi_fields:\n    - name: raw\n      type: keyword\n    - name: exact\n      type: keyword\n      doc_values: false\n",
+				},
+			},
+			want: []string{
+				`file "<manifest>" is invalid: index.sort field "message.exact": index sort fields must have doc values (type "keyword")`,
 			},
 		},
 	}

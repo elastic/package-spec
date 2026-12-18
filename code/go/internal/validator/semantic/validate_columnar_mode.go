@@ -47,28 +47,38 @@ var (
 	errColumnarStoreTrue      = errors.New("store: true is not supported in columnar index modes, which read every field from doc values")
 	errColumnarIncludeIn      = errors.New("include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead")
 
-	// Mappings that drop data in columnar index modes, which have no stored _source to fall back on.
+	// Mappings that Elasticsearch ignores or drops in columnar index modes.
 	errColumnarEnabledFalse   = errors.New("enabled: false is not supported in columnar index modes, which have no stored _source to keep the object in")
-	errColumnarDynamicFalse   = errors.New("dynamic: false is not supported in columnar index modes, which have no stored _source to keep unmapped fields in")
+	errColumnarDynamicFalse   = errors.New("dynamic: false is not supported in columnar index modes; map open-ended objects as flattened or enumerate their fields")
 	errColumnarDynamicRuntime = errors.New("dynamic: runtime is not supported in columnar index modes, which have no stored _source to load runtime fields from")
 
 	// Invalid index.sort settings.
 	errColumnarSortOrderLength      = errors.New("index.sort.order must have one entry per index.sort.field")
 	errColumnarSortFieldUndefined   = errors.New("index sort fields must be defined in the data stream fields")
 	errColumnarSortFieldNoDocValues = errors.New("index sort fields must have doc values")
+	errColumnarSortFieldUnsortable  = errors.New("field type is not supported in index.sort")
+	errColumnarSortFieldInNested    = errors.New("index sort cannot target fields inside a nested object")
 	errColumnarSortWithoutTimestamp = errors.New("index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective")
 )
 
-// columnarUnsortableTypes is the set of field types that cannot back an index.sort setting,
-// because they have no doc values Lucene can sort segments on.
-var columnarUnsortableTypes = map[string]bool{
-	"text":            true,
-	"match_only_text": true,
-	"wildcard":        true,
-	"flattened":       true,
-	"nested":          true,
-	"object":          true,
-	"group":           true,
+// columnarSortableTypes is the set of package-spec field types that Elasticsearch's
+// IndexSortConfig accepts in index.sort. Fields declared with external: ecs have an
+// empty local type in source mode and are checked once expanded in build mode.
+var columnarSortableTypes = map[string]bool{
+	"boolean":       true,
+	"byte":          true,
+	"short":         true,
+	"integer":       true,
+	"long":          true,
+	"unsigned_long": true,
+	"float":         true,
+	"double":        true,
+	"date":          true,
+	"date_nanos":    true,
+	"keyword":       true,
+	"ip":            true,
+	"binary":        true,
+	"version":       true,
 }
 
 // ValidateColumnarModeConstraints checks the logs data streams that declare readiness for the
@@ -335,10 +345,8 @@ func validateColumnarField(meta fieldFileMetadata, f field) specerrors.Validatio
 		errs = append(errs, columnarFieldError(meta, f, errColumnarStoreTrue, specerrors.UnassignedCode))
 	}
 	for _, multiField := range f.MultiFields {
-		if isTrue(multiField.Store) {
-			multiField.Name = f.Name + "." + multiField.Name
-			errs = append(errs, columnarFieldError(meta, multiField, errColumnarStoreTrue, specerrors.UnassignedCode))
-		}
+		multiField.Name = f.Name + "." + multiField.Name
+		errs = append(errs, validateColumnarField(meta, multiField)...)
 	}
 
 	return errs
@@ -385,6 +393,20 @@ func (c *columnarStreamFields) add(meta fieldFileMetadata, f field) {
 	if f.Type == "nested" {
 		c.nested = append(c.nested, columnarNestedField{name: f.Name, filePath: meta.fullFilePath})
 	}
+	for _, multiField := range f.MultiFields {
+		multiField.Name = f.Name + "." + multiField.Name
+		c.add(meta, multiField)
+	}
+}
+
+func (c *columnarStreamFields) closestNestedAncestor(name string) string {
+	parent := ""
+	for _, candidate := range c.nested {
+		if strings.HasPrefix(name, candidate.name+".") && len(candidate.name) > len(parent) {
+			parent = candidate.name
+		}
+	}
+	return parent
 }
 
 // nestedInNestedErrors reports every `nested` field declared under another `nested` field.
@@ -393,23 +415,9 @@ func (c *columnarStreamFields) add(meta fieldFileMetadata, f field) {
 // in another one through `fields`, and separate entries such as `a` and `a.b`, possibly
 // declared in different fields files of the same data stream.
 func (c *columnarStreamFields) nestedInNestedErrors() specerrors.ValidationErrors {
-	paths := make(map[string]bool, len(c.nested))
-	for _, n := range c.nested {
-		paths[n.name] = true
-	}
-
 	var errs specerrors.ValidationErrors
 	for _, child := range c.nested {
-		parent := ""
-		for candidate := range paths {
-			if !strings.HasPrefix(child.name, candidate+".") {
-				continue
-			}
-			// Report the closest nested ancestor.
-			if len(candidate) > len(parent) {
-				parent = candidate
-			}
-		}
+		parent := c.closestNestedAncestor(child.name)
 		if parent == "" {
 			continue
 		}
@@ -422,8 +430,8 @@ func (c *columnarStreamFields) nestedInNestedErrors() specerrors.ValidationError
 }
 
 // sortableError returns why a field cannot back an index.sort setting, or nil when it can.
-// Index sorting reads doc values, so a sort field must be defined, must keep its doc values
-// and must be of a type that has them.
+// Index sorting requires a defined non-nested field whose type Elasticsearch's IndexSortConfig
+// supports and whose doc values are enabled.
 func (c *columnarStreamFields) sortableError(name string) error {
 	info, defined := c.defined[name]
 	if !defined {
@@ -434,8 +442,14 @@ func (c *columnarStreamFields) sortableError(name string) error {
 		}
 		return errColumnarSortFieldUndefined
 	}
-	if (info.docValues != nil && !*info.docValues) || columnarUnsortableTypes[info.fieldType] {
+	if parent := c.closestNestedAncestor(name); parent != "" {
+		return fmt.Errorf("%w (nested field %q)", errColumnarSortFieldInNested, parent)
+	}
+	if info.docValues != nil && !*info.docValues {
 		return fmt.Errorf("%w (type %q)", errColumnarSortFieldNoDocValues, info.fieldType)
+	}
+	if info.fieldType != "" && !columnarSortableTypes[info.fieldType] {
+		return fmt.Errorf("%w (type %q)", errColumnarSortFieldUnsortable, info.fieldType)
 	}
 	return nil
 }
@@ -523,8 +537,14 @@ func (m columnarDynamicMapping) storesField() bool {
 // but most queries filter on a time range, so a sort that leaves it out is reported as a
 // filterable error (SVR00015).
 func validateColumnarIndexSort(manifestPath string, sort *columnarIndexSort, streamFields *columnarStreamFields) specerrors.ValidationErrors {
-	if sort == nil || len(sort.Field) == 0 {
+	if sort == nil || (len(sort.Field) == 0 && len(sort.Order) == 0) {
 		return nil
+	}
+	if len(sort.Field) == 0 {
+		return specerrors.ValidationErrors{specerrors.NewStructuredErrorf(
+			`file "%s" is invalid: %w (0 fields, %d orders)`,
+			manifestPath, errColumnarSortOrderLength, len(sort.Order),
+		)}
 	}
 
 	var errs specerrors.ValidationErrors
