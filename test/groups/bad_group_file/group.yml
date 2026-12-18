@@ -1,0 +1,11 @@
+# title is missing, and it is the only required field.
+description: Collect logs and metrics from Nginx servers.
+unknown_key: not allowed
+icons:
+  # The icon exists under img, but the path is relative to the group directory,
+  # so it resolves nowhere and does not match the img folder pattern either.
+  - src: logo_group.svg
+  # Every icon needs a src.
+  - title: Nginx logo
+  # Right shape and right folder, but there is no such file under img.
+  - src: /img/missing_logo.svg

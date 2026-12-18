@@ -33,12 +33,15 @@ package-spec/
 │   │   └── manifest.spec.yml     # Main integration manifest spec (shared definitions go here)
 │   ├── input/                    # Input package specs
 │   ├── content/                  # Content package specs
+│   ├── _entities/                # Specs that are not package types
+│   │   └── group/                # Group directory spec (ValidateGroupDirectory)
 │   └── changelog.yml             # Spec version changelog
 ├── code/go/                      # Go implementation
 │   ├── internal/validator/semantic/  # Custom validation logic beyond JSON schema
 │   └── pkg/validator/
 │       └── validator_test.go     # Test cases for validation
 ├── test/packages/                # Test packages for validation
+├── test/groups/                  # Test group directories for ValidateGroupDirectory
 └── Makefile                      # Build and test commands
 ```
 
@@ -162,6 +165,14 @@ it is allowed:
 - `validationMode: source`: only allowed in source packages; reported as an error in built packages.
 - `validationMode: build`: only allowed in built packages; reported as an error in source packages.
 - Omit it when the item is valid in both. Legacy mode ignores `validationMode`.
+
+Each folder directly under `spec/`, other than `_entities/`, is the spec of a package type, and
+must also be listed in `packageTypes` in `code/go/internal/packages/types.go`: a manifest can
+only name a type in that list. A spec that is not a package type goes under
+`spec/_entities/<name>/` instead. It is loaded by its own entrypoint, never through a manifest,
+and is already embedded. Files in it whose names begin with `_` or `.` are not embedded.
+`TestEveryBundledFolderSpecIsClassified` in `code/go/internal/spec_test.go` fails when a folder
+directly under `spec/` is neither a package type nor listed in `nonPackageFolders` there.
 
 ## Test Packages
 
@@ -307,17 +318,17 @@ way to run them locally is with `elastic-package stack`:
 ```bash
 # Start a local stack (run from the compliance/ directory)
 cd compliance
-go run github.com/elastic/elastic-package stack up -d --version 9.6.0-SNAPSHOT
+go run github.com/elastic/elastic-package stack up -d --version 9.7.0-SNAPSHOT
 
 # Export stack connection env vars into the current shell
 eval $(go run github.com/elastic/elastic-package stack shellinit)
 cd ..
 
-# Run compliance tests against spec version 3.7.1
-TEST_SPEC_VERSION=3.7.1 make -C compliance test
+# Run compliance tests against spec version 3.7.2
+TEST_SPEC_VERSION=3.7.2 make -C compliance test
 
 # Run only specific feature files (comma-separated, paths relative to compliance/)
-TEST_SPEC_VERSION=3.7.1 TEST_SPEC_FEATURES=features/basic.feature,features/package-dependencies.feature make -C compliance test
+TEST_SPEC_VERSION=3.7.2 TEST_SPEC_FEATURES=features/basic.feature,features/package-dependencies.feature make -C compliance test
 
 # Stop the stack when done
 cd compliance && go run github.com/elastic/elastic-package stack down
@@ -332,7 +343,7 @@ export ELASTICSEARCH_USERNAME=elastic
 export ELASTICSEARCH_PASSWORD=changeme
 export KIBANA_HOST=https://localhost:5601
 export CA_CERT=/path/to/ca.crt  # only if needed
-TEST_SPEC_VERSION=3.7.1 make -C compliance test
+TEST_SPEC_VERSION=3.7.2 make -C compliance test
 ```
 
 CI version combinations (stack version ↔ spec version) are in
@@ -478,12 +489,12 @@ func TestValidateMyRule(t *testing.T) {
 	}{
 		"valid": {
 			manifest: `name: test
-format_version: 3.7.1`,
+format_version: 3.7.2`,
 			expectError: false,
 		},
 		"invalid": {
 			manifest: `name: test
-format_version: 3.7.1
+format_version: 3.7.2
 invalid_field: value`,
 			expectError: true,
 			errorContains: "invalid_field",
