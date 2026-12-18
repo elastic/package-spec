@@ -78,3 +78,34 @@ func ValidateConnectorDefinitions(fsys fspath.FS) specerrors.ValidationErrors {
 	}
 	return errs
 }
+
+// ValidateConnectorOnlyPackage checks that a package with connector definitions
+// has no other Kibana or Elasticsearch assets.
+//
+// Fleet installs those assets with version rollback, while Kibana loads
+// connectors from the newest signed version of the package and refuses
+// rollback. A package that mixed both would be installed two ways, possibly at
+// different versions.
+func ValidateConnectorOnlyPackage(fsys fspath.FS) specerrors.ValidationErrors {
+	if _, err := fs.Stat(fsys, connectorDefinitionsFolder); err != nil {
+		return nil
+	}
+
+	var errs specerrors.ValidationErrors
+	if entries, err := fs.ReadDir(fsys, "kibana"); err == nil {
+		for _, entry := range entries {
+			if entry.Name() == "connector" {
+				continue
+			}
+			errs = append(errs, specerrors.NewStructuredErrorf(
+				"file \"%s\" is invalid: packages with connector definitions cannot contain other assets",
+				fsys.Path(path.Join("kibana", entry.Name()))))
+		}
+	}
+	if _, err := fs.Stat(fsys, "elasticsearch"); err == nil {
+		errs = append(errs, specerrors.NewStructuredErrorf(
+			"file \"%s\" is invalid: packages with connector definitions cannot contain other assets",
+			fsys.Path("elasticsearch")))
+	}
+	return errs
+}

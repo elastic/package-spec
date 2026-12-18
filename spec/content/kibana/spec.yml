@@ -82,17 +82,17 @@ spec:
     contents:
       - description: Folder containing the versions of one connector, named after its id without the leading dot
         type: folder
-        pattern: '^[a-z0-9][a-z0-9_.-]*$'
+        pattern: '^[a-z0-9_]+$' # package-registry refuses directory names with "-"
         required: false
         additionalContents: false
         contents:
-          - description: One version of the connector definition, named after its semantic version
+          - description: One version of the connector definition, named after its MAJOR.MINOR version
             type: file
             contentMediaType: "application/x-yaml"
-            pattern: '^\d+\.\d+\.\d+\.yaml$'
+            pattern: '^[1-9]\d*\.(0|[1-9]\d*)\.yaml$'
             required: false
             $ref: "./connector.spec.yml"
-          - description: The icon of the connector
+          - description: The icon of the connector. Definitions pin its content hash, so it must not change once published.
             type: file
             name: icon.svg
             required: false

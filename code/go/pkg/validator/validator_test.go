@@ -634,18 +634,6 @@ func Test_ValidateFromPath(t *testing.T) {
 			"elasticsearch/esql_view/whitespace_query.yml",
 			[]string{"query must not be empty or whitespace-only (SVR00013)"},
 		},
-		"bad_content_connector_schema": {
-			"kibana/connector/abuseipdb/1.0.0.yaml",
-			[]string{"field (root): schemaVersion is required"},
-		},
-		"bad_content_connector_id": {
-			"kibana/connector/virustotal/2.0.0.yaml",
-			[]string{"id \".shodan\" does not match the folder name \"virustotal\""},
-		},
-		"bad_content_connector_version": {
-			"kibana/connector/abuseipdb/1.1.0.yaml",
-			[]string{"version \"1.2.0\" does not match the file name \"1.1.0.yaml\""},
-		},
 		"bad_content_duplicate_tags": {
 			"kibana/tags.yml",
 			[]string{"duplicate tag name 'Tag One' found (SVR00007)"},
@@ -873,6 +861,30 @@ func Test_ValidateFromPath_alertRuleTemplateInvalidJSON(t *testing.T) {
 	})
 }
 
+func Test_ValidateFromPath_badContentConnector(t *testing.T) {
+	pkgRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_content_connector")
+	connectors := filepath.Join(pkgRootPath, "kibana", "connector")
+	expected := []string{
+		fmt.Sprintf("item [dash-in-name] is not allowed in folder [%s]", connectors),
+		fmt.Sprintf("item [notes.txt] is not allowed in folder [%s]", filepath.Join(connectors, "extra_file")),
+		fmt.Sprintf("item [1.0.0.yaml] is not allowed in folder [%s]", filepath.Join(connectors, "three_part_version")),
+		fmt.Sprintf(`file "%s" is invalid: field (root): schemaVersion is required`, filepath.Join(connectors, "missing_schema_version", "1.0.yaml")),
+		fmt.Sprintf(`file "%s" is invalid: field schemaVersion: Invalid type. Expected: integer, given: string`, filepath.Join(connectors, "string_schema_version", "1.0.yaml")),
+		fmt.Sprintf(`file "%s" is invalid: id ".other" does not match the folder name "wrong_id"`, filepath.Join(connectors, "wrong_id", "1.0.yaml")),
+		fmt.Sprintf(`file "%s" is invalid: version "1.1" does not match the file name "1.0.yaml"`, filepath.Join(connectors, "wrong_version", "1.0.yaml")),
+	}
+
+	err := ValidateFromPath(pkgRootPath)
+	require.Error(t, err)
+	verrs, ok := err.(specerrors.ValidationErrors)
+	require.True(t, ok, "expected validation errors, got %v", err)
+	var messages []string
+	for _, verr := range verrs {
+		messages = append(messages, verr.Error())
+	}
+	assert.ElementsMatch(t, expected, messages)
+}
+
 func TestValidateItemNotAllowed(t *testing.T) {
 	tests := map[string]map[string][]string{
 		"wrong_kibana_filename": {
@@ -909,6 +921,11 @@ func TestValidateItemNotAllowed(t *testing.T) {
 		"bad_content_dev_deploy_variants": {
 			"_dev": []string{
 				"deploy",
+			},
+		},
+		"bad_content_connector_old_format": {
+			"kibana": []string{
+				"connector",
 			},
 		},
 	}

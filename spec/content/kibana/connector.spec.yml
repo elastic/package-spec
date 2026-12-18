@@ -6,21 +6,25 @@ spec:
   type: object
   properties:
     schemaVersion:
-      description: The version of the connector definition format.
-      type: string
-      minLength: 1
+      description: >
+        Version of the Kibana declarative connector definition format. Not related to the package
+        format_version or to the connector version. Kibana supports only 1.
+      type: integer
+      enum:
+        - 1
     id:
-      description: The connector id.
+      description: The connector id, with its leading dot.
       type: string
-      pattern: '^\.?[a-z0-9][a-z0-9_.-]*$'
+      pattern: '^\.[a-z0-9_]+$'
       examples:
         - .abuseipdb
     version:
-      description: The version of the definition, as a semantic version without a pre-release label.
-      type: string
-      pattern: '^\d+\.\d+\.\d+$'
+      description: >
+        Version of this connector definition, as MAJOR.MINOR. Must match the file name. Saved
+        connectors are pinned to it, so a published version must never change.
+      type: [string, number]
       examples:
-        - 1.0.0
+        - "1.0"
   required:
     - schemaVersion
     - id
