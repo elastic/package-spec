@@ -4,6 +4,7 @@ Contribution rules for the package-spec repository. This is the single source of
 these rules: the PR review checklist in
 [.agents/skills/review-pr/references/checklist.md](.agents/skills/review-pr/references/checklist.md)
 links back to the sections below. For narrative onboarding, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Rules for AI-assisted contributions are in [AI.md](AI.md).
 
 ## Agent Skills
 
@@ -23,6 +24,17 @@ Maintainers preparing a versioned release (`prepare-release-X.Y.Z`, changelog fi
 - Changes that impact the Elastic Stack or Elastic Packages beyond this repo follow the
   [Change Proposals](CONTRIBUTING.md#change-proposals) process before landing as a single PR.
 - New package categories follow the [Category Proposals](CONTRIBUTING.md#category-proposals) process.
+- Contributors outside Elastic agree on the approach before writing code. Their pull requests
+  reference an issue labeled `help wanted` or `good first issue`, or the issue or proposal
+  document where a maintainer has agreed to the approach. A newly opened issue or document is
+  not an invitation to submit a fix, and pull requests without that agreement may be closed
+  without review. Agents do not open such a pull request; if no agreed proposal exists, stop and
+  tell the user to propose the change on an issue first.
+
+## Pull Requests
+
+- Fill in the [PR template](.github/PULL_REQUEST_TEMPLATE.md), including the **Generative AI
+  disclosure** section ([AI.md](AI.md#disclose-your-use-of-ai)).
 
 ## Repository Structure
 

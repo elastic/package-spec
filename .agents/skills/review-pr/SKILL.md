@@ -19,12 +19,15 @@ Determine what to diff based on the input provided:
 **If a PR number was given** (e.g., `1140`):
 
 ```bash
-gh pr view 1140 --repo elastic/package-spec --json headRefName,baseRefName,title,url
+gh pr view 1140 --repo elastic/package-spec --json headRefName,baseRefName,title,url,body
 git fetch origin <headRefName>
 # diff: FETCH_HEAD vs <baseRefName>
 git diff <baseRefName>...FETCH_HEAD --stat
 git diff <baseRefName>...FETCH_HEAD
 ```
+
+Keep the PR body: the checklist asks whether it references an agreed issue or proposal
+document and fills in the Generative AI disclosure.
 
 **If a branch name was given** (e.g., `my-feature`):
 
@@ -74,8 +77,9 @@ For each category found in Step 2, work through the matching section of
 [AGENTS.md](../../../AGENTS.md), the single source of truth for contribution rules; read the
 linked AGENTS.md section when an item needs detail or examples.
 
-Always run the **Changelog** and, for large or cross-product changes, the **Contribution process**
-sections, whatever the categories.
+Always run the **Changelog** section, the **Pull request** section when reviewing a PR number,
+and, for large or cross-product changes, the **Contribution process** section, whatever the
+categories.
 
 ---
 
