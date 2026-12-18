@@ -19,7 +19,7 @@
         streams for mappings and index sort settings that Elasticsearch rejects in columnar modes, and
         report a filterable error (SVR00015) when a custom index sort does not include @timestamp.
       type: enhancement
-      link: https://github.com/elastic/package-spec/pull/1250
+      link: https://github.com/elastic/package-spec/pull/1325
 - version: 3.7.2
   changes:
     - description: Allow `discovery` in integration package manifests, with the same schema as content packages.
