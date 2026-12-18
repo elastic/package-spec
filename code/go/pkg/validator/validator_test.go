@@ -1492,9 +1492,9 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 	}
 
 	t.Run("SVR00015_can_be_excluded_via_validation_config", func(t *testing.T) {
-		pkgRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_logsdb_columnar")
-		errs := ValidateFromPath(pkgRootPath)
-		vErrs, ok := errs.(specerrors.ValidationErrors)
+		packageRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_logsdb_columnar")
+		errs := ValidateFromPath(packageRootPath)
+		validationErrs, ok := errs.(specerrors.ValidationErrors)
 		require.True(t, ok)
 
 		filter := specerrors.NewFilter(&specerrors.ConfigFilter{
@@ -1502,7 +1502,7 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 				ExcludeChecks: []string{"SVR00015"},
 			},
 		})
-		result, err := filter.Run(vErrs)
+		result, err := filter.Run(validationErrs)
 		require.NoError(t, err)
 		assert.Empty(t, result.UnusedProcessors)
 		require.Error(t, result.Removed)

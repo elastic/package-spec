@@ -31,9 +31,6 @@ const (
 	columnarDefault = "default"
 )
 
-// logsDataStreamType is the only data stream type that supports the logsdb_columnar index mode.
-const logsDataStreamType = "logs"
-
 var (
 	// Invalid combinations of elasticsearch.logsdb_columnar with other data stream settings.
 	errInvalidDSTypeColumnar          = errors.New("elasticsearch.logsdb_columnar is only supported on logs data streams")

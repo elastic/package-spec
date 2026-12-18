@@ -25,6 +25,7 @@ const (
 	inputPackageType       = "input"
 	integrationPackageType = "integration"
 
+	logsDataStreamType     = "logs"
 	tracesDataStreamType   = "traces"
 	profilesDataStreamType = "profiles"
 )

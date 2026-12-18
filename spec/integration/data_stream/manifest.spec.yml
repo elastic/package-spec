@@ -805,7 +805,6 @@ spec:
 versions:
   - before: 3.8.0
     patch:
-      # Remove the columnar readiness setting added in 3.8.0.
       - op: remove
         path: /properties/elasticsearch/properties/logsdb_columnar
   - before: 3.7.0

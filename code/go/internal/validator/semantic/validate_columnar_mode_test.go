@@ -524,22 +524,22 @@ func TestValidateColumnarIndexSortAllFieldTypes(t *testing.T) {
 		"geo_shape",
 	}
 
-	for _, ft := range sortableTypes {
-		t.Run("sortable_"+ft, func(t *testing.T) {
-			sf := newColumnarStreamFields()
-			sf.defined["f"] = columnarFieldInfo{fieldType: ft}
-			errs := validateColumnarIndexSort("ds/manifest.yml", &columnarIndexSort{Field: []string{"f", "@timestamp"}}, sf)
+	for _, fieldType := range sortableTypes {
+		t.Run("sortable_"+fieldType, func(t *testing.T) {
+			streamFields := newColumnarStreamFields()
+			streamFields.defined["field"] = columnarFieldInfo{fieldType: fieldType}
+			errs := validateColumnarIndexSort("ds/manifest.yml", &columnarIndexSort{Field: []string{"field", "@timestamp"}}, streamFields)
 			assert.Empty(t, errs)
 		})
 	}
 
-	for _, ft := range unsortableTypes {
-		t.Run("unsortable_"+ft, func(t *testing.T) {
-			sf := newColumnarStreamFields()
-			sf.defined["f"] = columnarFieldInfo{fieldType: ft}
-			errs := validateColumnarIndexSort("ds/manifest.yml", &columnarIndexSort{Field: []string{"f", "@timestamp"}}, sf)
+	for _, fieldType := range unsortableTypes {
+		t.Run("unsortable_"+fieldType, func(t *testing.T) {
+			streamFields := newColumnarStreamFields()
+			streamFields.defined["field"] = columnarFieldInfo{fieldType: fieldType}
+			errs := validateColumnarIndexSort("ds/manifest.yml", &columnarIndexSort{Field: []string{"field", "@timestamp"}}, streamFields)
 			require.Len(t, errs, 1)
-			assert.Contains(t, errs[0].Error(), `field type is not supported in index.sort (type "`+ft+`")`)
+			assert.Contains(t, errs[0].Error(), `field type is not supported in index.sort (type "`+fieldType+`")`)
 		})
 	}
 }
@@ -826,10 +826,10 @@ type backslashPathFS struct {
 	root string
 }
 
-func (b backslashPathFS) Path(names ...string) string {
-	parts := []string{b.root}
-	for _, n := range names {
-		parts = append(parts, strings.ReplaceAll(n, "/", `\`))
+func (filesystem backslashPathFS) Path(names ...string) string {
+	parts := []string{filesystem.root}
+	for _, name := range names {
+		parts = append(parts, strings.ReplaceAll(name, "/", `\`))
 	}
 	return strings.Join(parts, `\`)
 }
