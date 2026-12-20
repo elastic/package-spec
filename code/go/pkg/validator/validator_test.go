@@ -866,12 +866,12 @@ func Test_ValidateFromPath_badContentConnector(t *testing.T) {
 	connectors := path.Join(pkgRootPath, "kibana", "connector_type")
 	expected := []string{
 		fmt.Sprintf("item [dash-in-name] is not allowed in folder [%s]", connectors),
-		fmt.Sprintf("item [notes.txt] is not allowed in folder [%s]", filepath.Join(connectors, "extra_file")),
-		fmt.Sprintf("item [1.0.0.yaml] is not allowed in folder [%s]", filepath.Join(connectors, "three_part_version")),
-		fmt.Sprintf(`file "%s" is invalid: field (root): schemaVersion is required`, filepath.Join(connectors, "missing_schema_version", "1.0.yaml")),
-		fmt.Sprintf(`file "%s" is invalid: field schemaVersion: Invalid type. Expected: integer, given: string`, filepath.Join(connectors, "string_schema_version", "1.0.yaml")),
-		fmt.Sprintf(`file "%s" is invalid: id ".other" does not match the folder name "wrong_id"`, filepath.Join(connectors, "wrong_id", "1.0.yaml")),
-		fmt.Sprintf(`file "%s" is invalid: version "1.1" does not match the file name "1.0.yaml"`, filepath.Join(connectors, "wrong_version", "1.0.yaml")),
+		fmt.Sprintf("item [notes.txt] is not allowed in folder [%s]", path.Join(connectors, "extra_file")),
+		fmt.Sprintf("item [1.0.0.yaml] is not allowed in folder [%s]", path.Join(connectors, "three_part_version")),
+		fmt.Sprintf(`file "%s" is invalid: field (root): schemaVersion is required`, path.Join(connectors, "missing_schema_version", "1.0.yaml")),
+		fmt.Sprintf(`file "%s" is invalid: field schemaVersion: Invalid type. Expected: integer, given: string`, path.Join(connectors, "string_schema_version", "1.0.yaml")),
+		fmt.Sprintf(`file "%s" is invalid: id ".other" does not match the folder name "wrong_id"`, path.Join(connectors, "wrong_id", "1.0.yaml")),
+		fmt.Sprintf(`file "%s" is invalid: version "1.1" does not match the file name "1.0.yaml"`, path.Join(connectors, "wrong_version", "1.0.yaml")),
 	}
 
 	err := ValidateFromPath(pkgRootPath)
