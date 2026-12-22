@@ -8,11 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -31,9 +29,6 @@ const (
 	columnarDefault = "default"
 )
 
-// logsDataStreamType is the only data stream type that supports the logsdb_columnar index mode.
-const logsDataStreamType = "logs"
-
 var (
 	// Invalid combinations of elasticsearch.logsdb_columnar with other data stream settings.
 	errInvalidDSTypeColumnar          = errors.New("elasticsearch.logsdb_columnar is only supported on logs data streams")
@@ -47,28 +42,38 @@ var (
 	errColumnarStoreTrue      = errors.New("store: true is not supported in columnar index modes, which read every field from doc values")
 	errColumnarIncludeIn      = errors.New("include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead")
 
-	// Mappings that drop data in columnar index modes, which have no stored _source to fall back on.
+	// Mappings that Elasticsearch ignores or drops in columnar index modes.
 	errColumnarEnabledFalse   = errors.New("enabled: false is not supported in columnar index modes, which have no stored _source to keep the object in")
-	errColumnarDynamicFalse   = errors.New("dynamic: false is not supported in columnar index modes, which have no stored _source to keep unmapped fields in")
+	errColumnarDynamicFalse   = errors.New("dynamic: false is not supported in columnar index modes; map open-ended objects as flattened or enumerate their fields")
 	errColumnarDynamicRuntime = errors.New("dynamic: runtime is not supported in columnar index modes, which have no stored _source to load runtime fields from")
 
 	// Invalid index.sort settings.
 	errColumnarSortOrderLength      = errors.New("index.sort.order must have one entry per index.sort.field")
 	errColumnarSortFieldUndefined   = errors.New("index sort fields must be defined in the data stream fields")
 	errColumnarSortFieldNoDocValues = errors.New("index sort fields must have doc values")
+	errColumnarSortFieldUnsortable  = errors.New("field type is not supported in index.sort")
+	errColumnarSortFieldInNested    = errors.New("index sort cannot target fields inside a nested object")
 	errColumnarSortWithoutTimestamp = errors.New("index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective")
 )
 
-// columnarUnsortableTypes is the set of field types that cannot back an index.sort setting,
-// because they have no doc values Lucene can sort segments on.
-var columnarUnsortableTypes = map[string]bool{
-	"text":            true,
-	"match_only_text": true,
-	"wildcard":        true,
-	"flattened":       true,
-	"nested":          true,
-	"object":          true,
-	"group":           true,
+// columnarSortableTypes is the set of package-spec field types that Elasticsearch's
+// IndexSortConfig accepts in index.sort. Fields declared with external: ecs have an
+// empty local type in source mode and are checked once expanded in build mode.
+var columnarSortableTypes = map[string]bool{
+	"boolean":       true,
+	"byte":          true,
+	"short":         true,
+	"integer":       true,
+	"long":          true,
+	"unsigned_long": true,
+	"float":         true,
+	"double":        true,
+	"date":          true,
+	"date_nanos":    true,
+	"keyword":       true,
+	"ip":            true,
+	"binary":        true,
+	"version":       true,
 }
 
 // ValidateColumnarModeConstraints checks the logs data streams that declare readiness for the
@@ -130,22 +135,10 @@ type columnarDataStreamManifest struct {
 				} `yaml:"index"`
 			} `yaml:"settings"`
 			Mappings struct {
-				Dynamic          any                                  `yaml:"dynamic"`
-				DynamicTemplates []map[string]columnarDynamicTemplate `yaml:"dynamic_templates"`
+				Dynamic any `yaml:"dynamic"`
 			} `yaml:"mappings"`
 		} `yaml:"index_template"`
 	} `yaml:"elasticsearch"`
-}
-
-// columnarDynamicTemplate is an entry of elasticsearch.index_template.mappings.dynamic_templates,
-// with the mapping parameters Elasticsearch rejects in columnar index modes.
-type columnarDynamicTemplate struct {
-	Mapping columnarDynamicMapping `yaml:"mapping"`
-}
-
-type columnarDynamicMapping struct {
-	Store  any                               `yaml:"store"`
-	Fields map[string]columnarDynamicMapping `yaml:"fields"`
 }
 
 // isColumnarReady reports whether a data stream must be validated for columnar compatibility.
@@ -162,24 +155,34 @@ func isColumnarReady(manifest columnarDataStreamManifest, packageReadiness strin
 	return readiness == columnarOptIn || readiness == columnarDefault
 }
 
+// readOptionalYAMLManifest decodes an optional YAML manifest file into T, returning the zero value
+// when the file does not exist.
+func readOptionalYAMLManifest[T any](fsys fspath.FS, relPath, label string) (T, error) {
+	var manifest T
+
+	d, err := fs.ReadFile(fsys, relPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return manifest, nil
+	}
+	if err != nil {
+		return manifest, fmt.Errorf(`failed to read %s in "%s": %w`, label, fsys.Path(relPath), err)
+	}
+	if err := yaml.Unmarshal(d, &manifest); err != nil {
+		return manifest, fmt.Errorf(`failed to parse %s in "%s": %w`, label, fsys.Path(relPath), err)
+	}
+	return manifest, nil
+}
+
 // readPackageColumnarReadiness returns the package-level elasticsearch.logsdb_columnar value,
 // or an empty string when the root manifest does not declare it.
 func readPackageColumnarReadiness(fsys fspath.FS) (string, error) {
-	d, err := fs.ReadFile(fsys, "manifest.yml")
-	if errors.Is(err, os.ErrNotExist) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("failed to read manifest in %q: %w", fsys.Path("manifest.yml"), err)
-	}
-
-	var manifest struct {
+	manifest, err := readOptionalYAMLManifest[struct {
 		Elasticsearch struct {
 			LogsDBColumnar string `yaml:"logsdb_columnar"`
 		} `yaml:"elasticsearch"`
-	}
-	if err := yaml.Unmarshal(d, &manifest); err != nil {
-		return "", fmt.Errorf("failed to parse manifest in %q: %w", fsys.Path("manifest.yml"), err)
+	}](fsys, "manifest.yml", "manifest")
+	if err != nil {
+		return "", err
 	}
 	return manifest.Elasticsearch.LogsDBColumnar, nil
 }
@@ -195,7 +198,7 @@ func readColumnarDataStreams(fsys fspath.FS) ([]columnarDataStream, error) {
 	dataStreams := make([]columnarDataStream, 0, len(names))
 	for _, name := range names {
 		manifestPath := path.Join(dataStreamDir, name, "manifest.yml")
-		manifest, err := readDataStreamColumnarManifest(fsys, manifestPath)
+		manifest, err := readOptionalYAMLManifest[columnarDataStreamManifest](fsys, manifestPath, "data stream manifest")
 		if err != nil {
 			return nil, err
 		}
@@ -206,23 +209,6 @@ func readColumnarDataStreams(fsys fspath.FS) ([]columnarDataStream, error) {
 		})
 	}
 	return dataStreams, nil
-}
-
-// readDataStreamColumnarManifest decodes the columnar-relevant settings of a data stream manifest.
-func readDataStreamColumnarManifest(fsys fspath.FS, manifestPath string) (columnarDataStreamManifest, error) {
-	var manifest columnarDataStreamManifest
-
-	d, err := fs.ReadFile(fsys, manifestPath)
-	if errors.Is(err, os.ErrNotExist) {
-		return manifest, nil
-	}
-	if err != nil {
-		return manifest, fmt.Errorf("failed to read data stream manifest in %q: %w", fsys.Path(manifestPath), err)
-	}
-	if err := yaml.Unmarshal(d, &manifest); err != nil {
-		return manifest, fmt.Errorf("failed to parse data stream manifest in %q: %w", fsys.Path(manifestPath), err)
-	}
-	return manifest, nil
 }
 
 // validateLogsDBColumnarSettings reports the data stream manifests that combine
@@ -335,10 +321,8 @@ func validateColumnarField(meta fieldFileMetadata, f field) specerrors.Validatio
 		errs = append(errs, columnarFieldError(meta, f, errColumnarStoreTrue, specerrors.UnassignedCode))
 	}
 	for _, multiField := range f.MultiFields {
-		if isTrue(multiField.Store) {
-			multiField.Name = f.Name + "." + multiField.Name
-			errs = append(errs, columnarFieldError(meta, multiField, errColumnarStoreTrue, specerrors.UnassignedCode))
-		}
+		multiField.Name = f.Name + "." + multiField.Name
+		errs = append(errs, validateColumnarField(meta, multiField)...)
 	}
 
 	return errs
@@ -385,6 +369,20 @@ func (c *columnarStreamFields) add(meta fieldFileMetadata, f field) {
 	if f.Type == "nested" {
 		c.nested = append(c.nested, columnarNestedField{name: f.Name, filePath: meta.fullFilePath})
 	}
+	for _, multiField := range f.MultiFields {
+		multiField.Name = f.Name + "." + multiField.Name
+		c.add(meta, multiField)
+	}
+}
+
+func (c *columnarStreamFields) closestNestedAncestor(name string) string {
+	parent := ""
+	for _, candidate := range c.nested {
+		if strings.HasPrefix(name, candidate.name+".") && len(candidate.name) > len(parent) {
+			parent = candidate.name
+		}
+	}
+	return parent
 }
 
 // nestedInNestedErrors reports every `nested` field declared under another `nested` field.
@@ -393,23 +391,9 @@ func (c *columnarStreamFields) add(meta fieldFileMetadata, f field) {
 // in another one through `fields`, and separate entries such as `a` and `a.b`, possibly
 // declared in different fields files of the same data stream.
 func (c *columnarStreamFields) nestedInNestedErrors() specerrors.ValidationErrors {
-	paths := make(map[string]bool, len(c.nested))
-	for _, n := range c.nested {
-		paths[n.name] = true
-	}
-
 	var errs specerrors.ValidationErrors
 	for _, child := range c.nested {
-		parent := ""
-		for candidate := range paths {
-			if !strings.HasPrefix(child.name, candidate+".") {
-				continue
-			}
-			// Report the closest nested ancestor.
-			if len(candidate) > len(parent) {
-				parent = candidate
-			}
-		}
+		parent := c.closestNestedAncestor(child.name)
 		if parent == "" {
 			continue
 		}
@@ -422,8 +406,8 @@ func (c *columnarStreamFields) nestedInNestedErrors() specerrors.ValidationError
 }
 
 // sortableError returns why a field cannot back an index.sort setting, or nil when it can.
-// Index sorting reads doc values, so a sort field must be defined, must keep its doc values
-// and must be of a type that has them.
+// Index sorting requires a defined non-nested field whose type Elasticsearch's IndexSortConfig
+// supports and whose doc values are enabled.
 func (c *columnarStreamFields) sortableError(name string) error {
 	info, defined := c.defined[name]
 	if !defined {
@@ -434,8 +418,17 @@ func (c *columnarStreamFields) sortableError(name string) error {
 		}
 		return errColumnarSortFieldUndefined
 	}
-	if (info.docValues != nil && !*info.docValues) || columnarUnsortableTypes[info.fieldType] {
+	if parent := c.closestNestedAncestor(name); parent != "" {
+		return fmt.Errorf("%w (nested field %q)", errColumnarSortFieldInNested, parent)
+	}
+	// Ready logs streams must remain valid in ordinary LogsDB as well as logsdb_columnar. Binary
+	// fields default to doc_values: false in LogsDB, which Elasticsearch rejects in index.sort, so
+	// binary sort keys must explicitly set doc_values: true.
+	if (info.fieldType == "binary" && !isTrue(info.docValues)) || (info.docValues != nil && !*info.docValues) {
 		return fmt.Errorf("%w (type %q)", errColumnarSortFieldNoDocValues, info.fieldType)
+	}
+	if info.fieldType != "" && !columnarSortableTypes[info.fieldType] {
+		return fmt.Errorf("%w (type %q)", errColumnarSortFieldUnsortable, info.fieldType)
 	}
 	return nil
 }
@@ -482,49 +475,23 @@ func validateColumnarIndexTemplate(dataStream columnarDataStream, streamFields *
 			specerrors.UnassignedCode,
 		))
 	}
-	errs = append(errs, validateColumnarDynamicTemplates(dataStream.manifestPath, indexTemplate.Mappings.DynamicTemplates)...)
 	errs = append(errs, validateColumnarIndexSort(dataStream.manifestPath, indexTemplate.Settings.Index.Sort, streamFields)...)
 	return errs
 }
 
-// validateColumnarDynamicTemplates reports dynamic templates whose mapping stores the field.
-// Elasticsearch accepts such a template, then rejects every document with a matching field. The
-// schema only allows these parameters in the _embedded_ecs templates that elastic-package adds to
-// built packages with import_mappings.
-func validateColumnarDynamicTemplates(manifestPath string, templates []map[string]columnarDynamicTemplate) specerrors.ValidationErrors {
-	var errs specerrors.ValidationErrors
-	for _, entry := range templates {
-		for _, name := range slices.Sorted(maps.Keys(entry)) {
-			if entry[name].Mapping.storesField() {
-				errs = append(errs, specerrors.NewStructuredErrorf(
-					`file "%s" is invalid: elasticsearch.index_template.mappings.dynamic_templates %q: %w`, manifestPath, name, errColumnarStoreTrue,
-				))
-			}
-		}
-	}
-	return errs
-}
-
-// storesField reports whether the mapping, or one of its multi-fields, sets store: true.
-func (m columnarDynamicMapping) storesField() bool {
-	if isYAMLBool(m.Store, true) {
-		return true
-	}
-	for _, multiField := range m.Fields {
-		if isYAMLBool(multiField.Store, true) {
-			return true
-		}
-	}
-	return false
-}
-
 // validateColumnarIndexSort validates elasticsearch.index_template.settings.index.sort against
 // the data stream field definitions. Elasticsearch does not require @timestamp in a custom sort,
-// but most queries filter on a time range, so a sort that leaves it out is reported with its
-// own code (SVR00016).
+// but most queries filter on a time range, so a sort that leaves it out is reported as a
+// filterable error (SVR00015).
 func validateColumnarIndexSort(manifestPath string, sort *columnarIndexSort, streamFields *columnarStreamFields) specerrors.ValidationErrors {
-	if sort == nil || len(sort.Field) == 0 {
+	if sort == nil || (len(sort.Field) == 0 && len(sort.Order) == 0) {
 		return nil
+	}
+	if len(sort.Field) == 0 {
+		return specerrors.ValidationErrors{specerrors.NewStructuredErrorf(
+			`file "%s" is invalid: %w (0 fields, %d orders)`,
+			manifestPath, errColumnarSortOrderLength, len(sort.Order),
+		)}
 	}
 
 	var errs specerrors.ValidationErrors
@@ -568,15 +535,4 @@ func dynamicIsFalse(v any) bool {
 func dynamicIsRuntime(v any) bool {
 	val, ok := v.(string)
 	return ok && val == "runtime"
-}
-
-// isYAMLBool returns true when the YAML value is the given boolean, written as a bool or a string.
-func isYAMLBool(v any, want bool) bool {
-	switch val := v.(type) {
-	case bool:
-		return val == want
-	case string:
-		return val == strconv.FormatBool(want)
-	}
-	return false
 }

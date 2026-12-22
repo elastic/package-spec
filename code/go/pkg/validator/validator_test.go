@@ -1423,7 +1423,7 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 		"good_logsdb_columnar_opt_in":          {},
 		"good_logsdb_columnar_stream_override": {},
 		"good_logsdb_columnar_metrics_ignored": {},
-		"bad_columnar_manifest": {
+		"bad_logsdb_columnar": {
 			"data_stream/copy_to/fields/base-fields.yml": {
 				`field "short_message": copy_to is not supported in columnar index modes, it prevents synthetic source reconstruction; use an ingest pipeline to copy the value instead`,
 			},
@@ -1432,13 +1432,13 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 			},
 			"data_stream/dynamic/fields/base-fields.yml": {
 				`field "metadata": enabled: false is not supported in columnar index modes, which have no stored _source to keep the object in`,
-				`field "extra": dynamic: false is not supported in columnar index modes, which have no stored _source to keep unmapped fields in`,
+				`field "extra": dynamic: false is not supported in columnar index modes; map open-ended objects as flattened or enumerate their fields`,
 				`field "computed": dynamic: runtime is not supported in columnar index modes, which have no stored _source to load runtime fields from`,
 			},
 			"data_stream/runtime_field/fields/base-fields.yml": {
 				`field "computed": mapping-level runtime fields are not supported in columnar index modes; compute the field in an ingest pipeline or use a search-request runtime field instead`,
 			},
-			"data_stream/doc_values_store/fields/base-fields.yml": {
+			"data_stream/store_true/fields/base-fields.yml": {
 				`field "message": store: true is not supported in columnar index modes, which read every field from doc values`,
 				`field "message.raw": store: true is not supported in columnar index modes, which read every field from doc values`,
 			},
@@ -1449,8 +1449,9 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 				`field "hops": include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead`,
 			},
 			"data_stream/index_sort/manifest.yml": {
-				`index.sort field "message": index sort fields must have doc values (type "text")`,
+				`index.sort field "message": field type is not supported in index.sort (type "text")`,
 				`index.sort field "host.name": index sort fields must be defined in the data stream fields`,
+				`index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective (SVR00015)`,
 			},
 			"data_stream/index_mode/manifest.yml": {
 				`elasticsearch.index_mode and elasticsearch.logsdb_columnar cannot both be set; logsdb_columnar only applies when index_mode is unset`,
@@ -1489,6 +1490,25 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 			assert.ElementsMatch(t, expectedErrMessages, errMessages)
 		})
 	}
+
+	t.Run("SVR00015_can_be_excluded_via_validation_config", func(t *testing.T) {
+		packageRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_logsdb_columnar")
+		errs := ValidateFromPath(packageRootPath)
+		validationErrs, ok := errs.(specerrors.ValidationErrors)
+		require.True(t, ok)
+
+		filter := specerrors.NewFilter(&specerrors.ConfigFilter{
+			Errors: specerrors.Processors{
+				ExcludeChecks: []string{"SVR00015"},
+			},
+		})
+		result, err := filter.Run(validationErrs)
+		require.NoError(t, err)
+		assert.Empty(t, result.UnusedProcessors)
+		require.Error(t, result.Removed)
+		assert.Contains(t, result.Removed.Error(), "(SVR00015)")
+		assert.NotContains(t, result.Processed.Error(), "(SVR00015)")
+	})
 }
 
 func TestValidateWorkflows(t *testing.T) {
@@ -2045,4 +2065,77 @@ func TestLegacyPreservation_FromPath(t *testing.T) {
 	require.NoError(t, err)
 	err = v.ValidateFromPath(pkgPath)
 	require.NoError(t, err)
+}
+
+func TestLogsDBColumnarDynamicTemplateStore(t *testing.T) {
+	pkg := "good_logsdb_columnar_stream_override"
+	root := filepath.Join(t.TempDir(), pkg)
+	require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", pkg), root))
+	manifest := filepath.Join(root, "data_stream", "logs", "manifest.yml")
+	data, err := os.ReadFile(manifest)
+	require.NoError(t, err)
+	data = append(data, []byte(`
+elasticsearch:
+  index_template:
+    mappings:
+      dynamic_templates:
+        - _embedded_ecs_test:
+            mapping:
+              type: keyword
+              store: true
+`)...)
+	require.NoError(t, os.WriteFile(manifest, data, 0644))
+
+	v, err := New(BuildMode)
+	require.NoError(t, err)
+	err = v.ValidateFromPath(root)
+	var errs specerrors.ValidationErrors
+	require.ErrorAs(t, err, &errs)
+	require.Len(t, errs, 1)
+	require.ErrorContains(t, errs[0], "Additional property store is not allowed")
+}
+
+func TestLogsDBColumnarAllFormatVersions(t *testing.T) {
+	v, err := New(SourceMode)
+	require.NoError(t, err)
+
+	for _, pkg := range []string{"good_logsdb_columnar_opt_in", "good_logsdb_columnar_stream_override"} {
+		for _, fv := range []string{"3.0.2", "3.1.5", "3.4.0", "3.6.0", "3.7.2", "3.8.0"} {
+			t.Run(pkg+"_fv_"+fv, func(t *testing.T) {
+				root := filepath.Join(t.TempDir(), pkg)
+				require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", pkg), root))
+				mfPath := filepath.Join(root, "manifest.yml")
+				raw, readErr := os.ReadFile(mfPath)
+				require.NoError(t, readErr)
+				updated := strings.Replace(string(raw), "format_version: 3.8.0", "format_version: "+fv, 1)
+				if fv != "3.8.0" {
+					require.NotEqual(t, string(raw), updated)
+				}
+				require.NoError(t, os.WriteFile(mfPath, []byte(updated), 0644))
+				require.NoError(t, v.ValidateFromPath(root))
+			})
+		}
+	}
+
+	for _, fv := range []string{"3.0.2", "3.4.0"} {
+		t.Run("rejects_columnar_violations_at_fv_"+fv, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "bad_old_fv")
+			require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", "good_logsdb_columnar_opt_in"), root))
+			mfPath := filepath.Join(root, "manifest.yml")
+			raw, readErr := os.ReadFile(mfPath)
+			require.NoError(t, readErr)
+			require.NoError(t, os.WriteFile(mfPath, []byte(strings.Replace(string(raw), "format_version: 3.8.0", "format_version: "+fv, 1)), 0644))
+
+			fieldsDir := filepath.Join(root, "data_stream", "logs", "fields")
+			require.NoError(t, os.MkdirAll(fieldsDir, 0755))
+			fieldsPath := filepath.Join(fieldsDir, "fields.yml")
+			fieldsBad := []byte("- name: bad_obj\n  type: object\n  enabled: false\n  description: bad\n")
+			require.NoError(t, os.WriteFile(fieldsPath, fieldsBad, 0644))
+
+			valErr := v.ValidateFromPath(root)
+			var errs specerrors.ValidationErrors
+			require.ErrorAs(t, valErr, &errs)
+			require.ErrorContains(t, valErr, "enabled: false is not supported in columnar index modes")
+		})
+	}
 }

@@ -30,7 +30,5 @@ const (
 	CodeAgentVersionCondition               = "SVR00012"
 	CodeEsqlViewValidation                  = "SVR00013"
 	CodeAlertRuleTemplateValidation         = "SVR00014"
-
-	// Columnar index mode validation warnings (filterable)
-	CodeColumnarSortWithoutTimestamp = "SVR00016" // custom index.sort that does not include @timestamp
+	CodeColumnarSortWithoutTimestamp        = "SVR00015" // custom index.sort on a columnar-ready logs stream without @timestamp
 )

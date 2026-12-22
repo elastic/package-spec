@@ -22,6 +22,7 @@
 | [SVR00012]          | Package-level agent.version condition           |
 | [SVR00013]          | ES\|QL view definition is invalid               |
 | [SVR00014]          | Alerting v2 rule template structure is invalid   |
+| [SVR00015]          | Custom index.sort without @timestamp             |
 
 ## JSE00001 - Rename message to event.original
 
@@ -301,3 +302,36 @@ errors:
 
 This does not exclude unsupported-engine errors, malformed JSON errors, or errors
 for v2 templates using a format earlier than 3.7.0.
+
+## SVR00015 - Custom index.sort without @timestamp
+
+[SVR00015]: #svr00015---custom-indexsort-without-timestamp
+
+**Applies to all `format_version` values when `elasticsearch.logsdb_columnar` is `opt_in` or `default`.**
+
+Checks `elasticsearch.index_template.settings.index.sort` in `logs` data streams of
+integration packages whose effective `elasticsearch.logsdb_columnar` readiness is
+`opt_in` or `default`.
+
+Elasticsearch accepts a custom `index.sort` that omits `@timestamp`, so this check is
+filterable. However, most log queries filter on a time range; keeping `@timestamp` in
+`index.sort` (typically as the trailing tiebreaker after high-cardinality routing or
+tenant keys) preserves block-level min/max time-range pruning in `logsdb` and
+`logsdb_columnar` segments.
+
+If a data stream intentionally sorts without `@timestamp`, exclude the check in
+`validation.yml`:
+
+```yaml
+errors:
+  exclude_checks:
+    - SVR00015
+```
+
+Other `logsdb_columnar` compatibility checks (such as `copy_to`, `store: true`,
+custom keyword normalizers, `dynamic: false`, `dynamic: runtime`, `enabled: false`,
+mapping-level runtime fields, multi-level `nested` fields, `include_in_parent` /
+`include_in_root`, and undefined or unsortable `index.sort` fields) correspond to
+configurations that Elasticsearch rejects or drops in columnar index modes and cannot
+be excluded.
+

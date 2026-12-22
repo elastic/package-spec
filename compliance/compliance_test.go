@@ -146,9 +146,19 @@ func findTestPackage(packageName string) (string, error) {
 type contextKey string
 
 const (
-	agentPolicyIDKey     contextKey = "agentPolicyID"
-	installedPackagesKey contextKey = "installedPackages"
+	agentPolicyIDKey      contextKey = "agentPolicyID"
+	installedPackagesKey  contextKey = "installedPackages"
+	createdDataStreamsKey contextKey = "createdDataStreams"
 )
+
+func trackCreatedDataStream(ctx context.Context, dataStream string) context.Context {
+	tracked, _ := ctx.Value(createdDataStreamsKey).([]string)
+	tracked = slices.Clone(tracked)
+	if !slices.Contains(tracked, dataStream) {
+		tracked = append(tracked, dataStream)
+	}
+	return context.WithValue(ctx, createdDataStreamsKey, tracked)
+}
 
 // trackInstalledPackages records, in the context of the scenario, the packages that it installs
 // so the After hook can remove them. Only these packages are removed, in the order they were added.
@@ -281,6 +291,19 @@ func indexTemplateIsConfiguredFor(indexTemplateName, option string) error {
 			return nil
 		}
 		return errors.New("synthetic source mode is not enabled")
+
+	case "non-columnar logs":
+		mode := indexTemplate.Settings.Index.Mode
+		if mode == "" || mode == "logsdb" || mode == "standard" {
+			return nil
+		}
+		return fmt.Errorf("expected non-columnar logs, got index mode %q", mode)
+
+	case "logsdb_columnar index mode":
+		if indexTemplate.Settings.Index.Mode == "logsdb_columnar" {
+			return nil
+		}
+		return fmt.Errorf("expected logsdb_columnar index mode, got %q", indexTemplate.Settings.Index.Mode)
 
 	case "lookup index mode":
 		if indexTemplate.Settings.Index.Mode == "lookup" {
@@ -523,6 +546,19 @@ func InitializeScenario(ctx *godog.ScenarioContext) {
 				errs = append(errs, err)
 			}
 		}
+		if dataStreams, _ := ctx.Value(createdDataStreamsKey).([]string); len(dataStreams) > 0 {
+			es, esErr := NewElasticsearchClient()
+			if esErr != nil {
+				errs = append(errs, esErr)
+			} else {
+				for _, ds := range dataStreams {
+					fmt.Printf("Deleting data stream %q\n", ds)
+					if err := es.DeleteDataStream(ds); err != nil {
+						errs = append(errs, err)
+					}
+				}
+			}
+		}
 		installed, _ := ctx.Value(installedPackagesKey).([]string)
 		for _, packageName := range installed {
 			fmt.Printf("Uninstalling package %q\n", packageName)
@@ -552,6 +588,51 @@ func InitializeScenario(ctx *godog.ScenarioContext) {
 	ctx.Step(`^there is a security AI prompt "([^"]*)"$`, thereIsASecurityAIPrompt)
 	ctx.Step(`^the content packages "([^"]*)" require are installed$`, theContentPackagesRequireAreInstalled)
 	ctx.Step(`^the compiled policy has dataset "([^"]*)" for "([^"]*)" input type$`, theCompiledPolicyHasDataset)
+	ctx.Step(`^logsdb_columnar is (enabled|disabled) for the "([^"]*)" package$`, logsdbColumnarIsToggledForPackage)
+	ctx.Step(`^a sample log event is indexed into data stream "([^"]*)"$`, aSampleLogEventIsIndexedIntoDataStream)
+	ctx.Step(`^the active write index of data stream "([^"]*)" is configured for "([^"]*)"$`, activeWriteIndexOfDataStreamIsConfiguredFor)
+}
+
+func logsdbColumnarIsToggledForPackage(state, packageName string) error {
+	kibana, err := NewKibanaClient()
+	if err != nil {
+		return err
+	}
+	return kibana.setPackageLogsDBColumnar(packageName, state == "enabled")
+}
+
+func aSampleLogEventIsIndexedIntoDataStream(ctx context.Context, dataStream string) (context.Context, error) {
+	es, err := NewElasticsearchClient()
+	if err != nil {
+		return ctx, err
+	}
+	ctx = trackCreatedDataStream(ctx, dataStream)
+	return ctx, es.IndexSampleLogEvent(dataStream)
+}
+
+func activeWriteIndexOfDataStreamIsConfiguredFor(dataStream, option string) error {
+	es, err := NewElasticsearchClient()
+	if err != nil {
+		return err
+	}
+	mode, err := es.ActiveWriteIndexMode(dataStream)
+	if err != nil {
+		return err
+	}
+	switch option {
+	case "non-columnar logs":
+		if mode == "logsdb" || mode == "standard" {
+			return nil
+		}
+		return fmt.Errorf("expected active write index of %q to use non-columnar logs, got %q", dataStream, mode)
+	case "logsdb_columnar index mode":
+		if mode == "logsdb_columnar" {
+			return nil
+		}
+		return fmt.Errorf("expected active write index of %q to use logsdb_columnar, got %q", dataStream, mode)
+	default:
+		return godog.ErrPending
+	}
 }
 
 func TestDatasetStatementMatches(t *testing.T) {

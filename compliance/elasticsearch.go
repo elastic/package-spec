@@ -5,6 +5,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/elastic/go-elasticsearch/v9"
 )
@@ -195,4 +197,96 @@ func newJSONDecoder(r io.Reader) *json.Decoder {
 	dec := json.NewDecoder(r)
 	dec.UseNumber()
 	return dec
+}
+
+// IndexSampleLogEvent indexes one minimal log document into dataStream with refresh=true,
+// triggering any pending lazy rollover before checking the active write index.
+func (es *Elasticsearch) IndexSampleLogEvent(dataStream string) error {
+	doc, err := json.Marshal(map[string]any{
+		"@timestamp": time.Now().UTC().Format(time.RFC3339Nano),
+		"message":    "compliance probe",
+	})
+	if err != nil {
+		return err
+	}
+
+	resp, err := es.client.Index(
+		dataStream,
+		bytes.NewReader(doc),
+		es.client.Index.WithContext(context.TODO()),
+		es.client.Index.WithOpType("create"),
+		es.client.Index.WithRefresh("true"),
+	)
+	if err != nil {
+		return fmt.Errorf("failed to index event into %q: %w", dataStream, err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusCreated {
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("unexpected HTTP status %d indexing into %q: %s", resp.StatusCode, dataStream, string(body))
+	}
+	return nil
+}
+
+// ActiveWriteIndexMode returns the index_mode of the last (active write) backing index of dataStream.
+func (es *Elasticsearch) ActiveWriteIndexMode(dataStream string) (string, error) {
+	resp, err := es.client.Indices.GetDataStream(
+		es.client.Indices.GetDataStream.WithContext(context.TODO()),
+		es.client.Indices.GetDataStream.WithName(dataStream),
+	)
+	if err != nil {
+		return "", fmt.Errorf("failed to get data stream %q: %w", dataStream, err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return "", fmt.Errorf("unexpected HTTP status %d getting data stream %q: %s", resp.StatusCode, dataStream, string(body))
+	}
+
+	var payload struct {
+		DataStreams []struct {
+			Name            string `json:"name"`
+			RolloverOnWrite bool   `json:"rollover_on_write"`
+			Indices         []struct {
+				IndexName string `json:"index_name"`
+				IndexMode string `json:"index_mode"`
+			} `json:"indices"`
+		} `json:"data_streams"`
+	}
+	if err := newJSONDecoder(resp.Body).Decode(&payload); err != nil {
+		return "", fmt.Errorf("failed to decode data stream %q response: %w", dataStream, err)
+	}
+
+	for _, ds := range payload.DataStreams {
+		if ds.Name == dataStream {
+			if ds.RolloverOnWrite {
+				return "", fmt.Errorf("data stream %q still has a pending lazy rollover", dataStream)
+			}
+			if len(ds.Indices) == 0 || ds.Indices[len(ds.Indices)-1].IndexName == "" {
+				return "", fmt.Errorf("data stream %q has no backing write index", dataStream)
+			}
+			return ds.Indices[len(ds.Indices)-1].IndexMode, nil
+		}
+	}
+	return "", fmt.Errorf("data stream %q not found in response", dataStream)
+}
+
+// DeleteDataStream deletes dataStream if it exists.
+func (es *Elasticsearch) DeleteDataStream(dataStream string) error {
+	resp, err := es.client.Indices.DeleteDataStream(
+		[]string{dataStream},
+		es.client.Indices.DeleteDataStream.WithContext(context.TODO()),
+	)
+	if err != nil {
+		return fmt.Errorf("failed to delete data stream %q: %w", dataStream, err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusOK {
+		return nil
+	}
+	body, _ := io.ReadAll(resp.Body)
+	return fmt.Errorf("unexpected HTTP status %d deleting data stream %q: %s", resp.StatusCode, dataStream, string(body))
 }

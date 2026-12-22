@@ -1,4 +1,4 @@
-title: Invalid index sort
+title: store true
 type: logs
 streams:
   - input: logfile
@@ -11,12 +11,3 @@ streams:
         multi: true
         default:
           - /var/log/*.log
-elasticsearch:
-  index_template:
-    settings:
-      index:
-        sort:
-          field:
-            - message
-            - host.name
-            - "@timestamp"
