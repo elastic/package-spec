@@ -54,6 +54,7 @@ func Test_ValidateFromPath(t *testing.T) {
 		"good_integration_template_paths":        {},
 		"good_content":                           {},
 		"good_content_with_dev":                  {},
+		"good_content_connector":                 {},
 		"good_integration_with_dev_tools":        {},
 		"good_lookup_index":                      {},
 		"good_alert_rule_templates":              {},
@@ -860,6 +861,30 @@ func Test_ValidateFromPath_alertRuleTemplateInvalidJSON(t *testing.T) {
 	})
 }
 
+func Test_ValidateFromPath_badContentConnector(t *testing.T) {
+	pkgRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_content_connector")
+	connectors := path.Join(pkgRootPath, "kibana", "connector_type")
+	expected := []string{
+		fmt.Sprintf("item [dash-in-name] is not allowed in folder [%s]", connectors),
+		fmt.Sprintf("item [notes.txt] is not allowed in folder [%s]", path.Join(connectors, "extra_file")),
+		fmt.Sprintf("item [1.0.0.yaml] is not allowed in folder [%s]", path.Join(connectors, "three_part_version")),
+		fmt.Sprintf(`file "%s" is invalid: field (root): schemaVersion is required`, path.Join(connectors, "missing_schema_version", "1.0.yaml")),
+		fmt.Sprintf(`file "%s" is invalid: field schemaVersion: Invalid type. Expected: integer, given: string`, path.Join(connectors, "string_schema_version", "1.0.yaml")),
+		fmt.Sprintf(`file "%s" is invalid: id ".other" does not match the folder name "wrong_id"`, path.Join(connectors, "wrong_id", "1.0.yaml")),
+		fmt.Sprintf(`file "%s" is invalid: version "1.1" does not match the file name "1.0.yaml"`, path.Join(connectors, "wrong_version", "1.0.yaml")),
+	}
+
+	err := ValidateFromPath(pkgRootPath)
+	require.Error(t, err)
+	verrs, ok := err.(specerrors.ValidationErrors)
+	require.True(t, ok, "expected validation errors, got %v", err)
+	var messages []string
+	for _, verr := range verrs {
+		messages = append(messages, verr.Error())
+	}
+	assert.ElementsMatch(t, expected, messages)
+}
+
 func TestValidateItemNotAllowed(t *testing.T) {
 	tests := map[string]map[string][]string{
 		"wrong_kibana_filename": {
@@ -896,6 +921,11 @@ func TestValidateItemNotAllowed(t *testing.T) {
 		"bad_content_dev_deploy_variants": {
 			"_dev": []string{
 				"deploy",
+			},
+		},
+		"bad_content_connector_old_format": {
+			"kibana": []string{
+				"connector_type",
 			},
 		},
 	}

@@ -1,0 +1,31 @@
+##
+## Describes the specification for a connector definition file. Kibana validates the rest of the
+## definition when it loads it.
+##
+spec:
+  type: object
+  properties:
+    schemaVersion:
+      description: >
+        Version of the Kibana declarative connector definition format. Not related to the package
+        format_version or to the connector version. Kibana supports only 1.
+      type: integer
+      enum:
+        - 1
+    id:
+      description: The connector id, with its leading dot.
+      type: string
+      pattern: '^\.[a-z0-9_]+$'
+      examples:
+        - .abuseipdb
+    version:
+      description: >
+        Version of this connector definition, as MAJOR.MINOR. Must match the file name. Saved
+        connectors are pinned to it, so a published version must never change.
+      type: [string, number]
+      examples:
+        - "1.0"
+  required:
+    - schemaVersion
+    - id
+    - version
