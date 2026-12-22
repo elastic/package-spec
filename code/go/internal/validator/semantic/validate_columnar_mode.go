@@ -42,10 +42,13 @@ var (
 	errColumnarStoreTrue      = errors.New("store: true is not supported in columnar index modes, which read every field from doc values")
 	errColumnarIncludeIn      = errors.New("include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead")
 
-	// Mappings that Elasticsearch ignores or drops in columnar index modes.
-	errColumnarEnabledFalse   = errors.New("enabled: false is not supported in columnar index modes, which have no stored _source to keep the object in")
-	errColumnarDynamicFalse   = errors.New("dynamic: false is not supported in columnar index modes; map open-ended objects as flattened or enumerate their fields")
+	// Mappings that Elasticsearch rejects in columnar index modes.
 	errColumnarDynamicRuntime = errors.New("dynamic: runtime is not supported in columnar index modes, which have no stored _source to load runtime fields from")
+
+	// Mappings that Elasticsearch 9.7 accepts but ignores in columnar index modes: it maps the
+	// subfields dynamically instead, so data is kept but adds fields to the mapping (SVR00016).
+	errColumnarEnabledFalse = errors.New("enabled: false is ignored in columnar index modes, which map the object's subfields dynamically; map the expected subfields, use flattened, or drop them in an ingest pipeline")
+	errColumnarDynamicFalse = errors.New("dynamic: false is ignored in columnar index modes, which map unmapped subfields dynamically; map open-ended objects as flattened or enumerate their fields")
 
 	// Invalid index.sort settings.
 	errColumnarSortOrderLength      = errors.New("index.sort.order must have one entry per index.sort.field")
@@ -299,11 +302,11 @@ func validateColumnarField(meta fieldFileMetadata, f field) specerrors.Validatio
 	}
 
 	if f.Enabled != nil && !*f.Enabled {
-		errs = append(errs, columnarFieldError(meta, f, errColumnarEnabledFalse, specerrors.UnassignedCode))
+		errs = append(errs, columnarFieldError(meta, f, errColumnarEnabledFalse, specerrors.CodeColumnarIgnoredMapping))
 	}
 
 	if dynamicIsFalse(f.Dynamic) {
-		errs = append(errs, columnarFieldError(meta, f, errColumnarDynamicFalse, specerrors.UnassignedCode))
+		errs = append(errs, columnarFieldError(meta, f, errColumnarDynamicFalse, specerrors.CodeColumnarIgnoredMapping))
 	}
 
 	if dynamicIsRuntime(f.Dynamic) {
@@ -463,16 +466,18 @@ func validateColumnarIndexTemplate(dataStream columnarDataStream, streamFields *
 
 	var errs specerrors.ValidationErrors
 	var dynamicErr error
+	dynamicCode := specerrors.UnassignedCode
 	switch {
 	case dynamicIsFalse(indexTemplate.Mappings.Dynamic):
 		dynamicErr = errColumnarDynamicFalse
+		dynamicCode = specerrors.CodeColumnarIgnoredMapping
 	case dynamicIsRuntime(indexTemplate.Mappings.Dynamic):
 		dynamicErr = errColumnarDynamicRuntime
 	}
 	if dynamicErr != nil {
 		errs = append(errs, specerrors.NewStructuredError(
 			fmt.Errorf(`file "%s" is invalid: elasticsearch.index_template.mappings: %w`, dataStream.manifestPath, dynamicErr),
-			specerrors.UnassignedCode,
+			dynamicCode,
 		))
 	}
 	errs = append(errs, validateColumnarIndexSort(dataStream.manifestPath, indexTemplate.Settings.Index.Sort, streamFields)...)

@@ -16,11 +16,11 @@
 - name: metadata
   type: object
   enabled: false
-  description: Kept only in _source, which columnar index modes do not store.
+  description: Ignored by columnar index modes, which map the subfields dynamically.
 - name: extra
   type: group
   dynamic: false
-  description: Unmapped subfields are kept only in _source, which columnar index modes do not store.
+  description: Ignored by columnar index modes, which map unmapped subfields dynamically.
   fields:
     - name: id
       type: keyword

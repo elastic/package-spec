@@ -196,22 +196,22 @@ func TestValidateColumnarField(t *testing.T) {
 			f:     field{Name: "events", Type: "nested", IncludeInParent: boolPtr(false), IncludeInRoot: boolPtr(false)},
 		},
 		{
-			title:    "enabled false is a hard error",
+			title:    "enabled false is a filterable error",
 			f:        field{Name: "metadata", Type: "object", Enabled: boolPtr(false)},
 			wantErr:  errColumnarEnabledFalse,
-			wantCode: specerrors.UnassignedCode,
+			wantCode: specerrors.CodeColumnarIgnoredMapping,
 		},
 		{
-			title:    "dynamic false on field is a hard error",
+			title:    "dynamic false on field is a filterable error",
 			f:        field{Name: "extra", Type: "object", Dynamic: false},
 			wantErr:  errColumnarDynamicFalse,
-			wantCode: specerrors.UnassignedCode,
+			wantCode: specerrors.CodeColumnarIgnoredMapping,
 		},
 		{
-			title:    "dynamic string false on field is a hard error",
+			title:    "dynamic string false on field is a filterable error",
 			f:        field{Name: "extra", Type: "object", Dynamic: "false"},
 			wantErr:  errColumnarDynamicFalse,
-			wantCode: specerrors.UnassignedCode,
+			wantCode: specerrors.CodeColumnarIgnoredMapping,
 		},
 		{
 			title:    "dynamic runtime on field is a hard error",
@@ -594,7 +594,7 @@ func TestValidateColumnarIndexTemplate(t *testing.T) {
 			manifest: "type: logs\nelasticsearch:\n  logsdb_columnar: opt_in\n",
 		},
 		{
-			title: "dynamic false is a hard error",
+			title: "dynamic false is a filterable error",
 			manifest: `
 type: logs
 elasticsearch:
@@ -605,7 +605,7 @@ elasticsearch:
 `,
 			want: []string{
 				`file "ds/manifest.yml" is invalid: elasticsearch.index_template.mappings: ` +
-					`dynamic: false is not supported in columnar index modes; map open-ended objects as flattened or enumerate their fields`,
+					`dynamic: false is ignored in columnar index modes, which map unmapped subfields dynamically; map open-ended objects as flattened or enumerate their fields (SVR00016)`,
 			},
 		},
 		{

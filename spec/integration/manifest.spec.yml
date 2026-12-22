@@ -1101,9 +1101,11 @@ spec:
             Absent means not ready.
 
             `opt_in`: the data streams are compatible with `logsdb_columnar`; Fleet offers the mode once all
-            `type: logs` data streams in the package are ready (`opt_in` or `default`), and LogsDB stays the default.
-            `default`: new installations use `logsdb_columnar` when all `type: logs` data streams in the package
-            default to it; the user can switch back. Existing installations keep their current mode.
+            `type: logs` data streams without `index_mode` in the package are ready (`opt_in` or `default`), and
+            LogsDB stays the default.
+            `default`: new installations use `logsdb_columnar` when all `type: logs` data streams without
+            `index_mode` in the package default to it; the user can switch back. Existing installations keep their
+            current mode.
 
             A data stream can override this value with `elasticsearch.logsdb_columnar` in its own manifest.
             The setting is ignored for data streams of other types, only applies when the data stream

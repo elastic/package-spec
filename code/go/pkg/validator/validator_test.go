@@ -1431,8 +1431,8 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 				`field "status": keyword normalizers other than lowercase are not supported in columnar index modes, they prevent synthetic source reconstruction; remove the normalizer or apply the transformation in an ingest pipeline`,
 			},
 			"data_stream/dynamic/fields/base-fields.yml": {
-				`field "metadata": enabled: false is not supported in columnar index modes, which have no stored _source to keep the object in`,
-				`field "extra": dynamic: false is not supported in columnar index modes; map open-ended objects as flattened or enumerate their fields`,
+				`field "metadata": enabled: false is ignored in columnar index modes, which map the object's subfields dynamically; map the expected subfields, use flattened, or drop them in an ingest pipeline (SVR00016)`,
+				`field "extra": dynamic: false is ignored in columnar index modes, which map unmapped subfields dynamically; map open-ended objects as flattened or enumerate their fields (SVR00016)`,
 				`field "computed": dynamic: runtime is not supported in columnar index modes, which have no stored _source to load runtime fields from`,
 			},
 			"data_stream/runtime_field/fields/base-fields.yml": {
@@ -1490,6 +1490,27 @@ func TestValidateLogsDBColumnar(t *testing.T) {
 			assert.ElementsMatch(t, expectedErrMessages, errMessages)
 		})
 	}
+
+	t.Run("SVR00016_can_be_excluded_via_validation_config", func(t *testing.T) {
+		packageRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_logsdb_columnar")
+		errs := ValidateFromPath(packageRootPath)
+		validationErrs, ok := errs.(specerrors.ValidationErrors)
+		require.True(t, ok)
+
+		filter := specerrors.NewFilter(&specerrors.ConfigFilter{
+			Errors: specerrors.Processors{
+				ExcludeChecks: []string{"SVR00016"},
+			},
+		})
+		result, err := filter.Run(validationErrs)
+		require.NoError(t, err)
+		assert.Empty(t, result.UnusedProcessors)
+		require.Error(t, result.Removed)
+		assert.Contains(t, result.Removed.Error(), "(SVR00016)")
+		assert.NotContains(t, result.Processed.Error(), "(SVR00016)")
+		// dynamic: runtime is rejected by Elasticsearch and stays a hard error.
+		assert.Contains(t, result.Processed.Error(), "dynamic: runtime is not supported")
+	})
 
 	t.Run("SVR00015_can_be_excluded_via_validation_config", func(t *testing.T) {
 		packageRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_logsdb_columnar")
@@ -2135,7 +2156,7 @@ func TestLogsDBColumnarAllFormatVersions(t *testing.T) {
 			valErr := v.ValidateFromPath(root)
 			var errs specerrors.ValidationErrors
 			require.ErrorAs(t, valErr, &errs)
-			require.ErrorContains(t, valErr, "enabled: false is not supported in columnar index modes")
+			require.ErrorContains(t, valErr, "enabled: false is ignored in columnar index modes")
 		})
 	}
 }

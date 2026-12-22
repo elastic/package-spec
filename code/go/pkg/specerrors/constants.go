@@ -31,4 +31,5 @@ const (
 	CodeEsqlViewValidation                  = "SVR00013"
 	CodeAlertRuleTemplateValidation         = "SVR00014"
 	CodeColumnarSortWithoutTimestamp        = "SVR00015" // custom index.sort on a columnar-ready logs stream without @timestamp
+	CodeColumnarIgnoredMapping              = "SVR00016" // enabled: false or dynamic: false on a columnar-ready logs stream
 )
