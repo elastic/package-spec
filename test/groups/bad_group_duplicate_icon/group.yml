@@ -1,0 +1,12 @@
+title: Nginx
+description: Collect logs and metrics from Nginx servers.
+icons:
+  - src: /img/logo_group.svg
+    title: Nginx logo
+    size: 32x32
+    type: image/svg+xml
+  # Same src with a different title: the items differ, so uniqueItems would
+  # accept them, but elastic-package copies each icon into every member package
+  # and cannot copy the same file twice.
+  - src: /img/logo_group.svg
+    title: Nginx logo, again
