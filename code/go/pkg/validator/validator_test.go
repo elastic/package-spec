@@ -1920,6 +1920,11 @@ func TestGroupFile(t *testing.T) {
 			// ValidateGroupFileRequiresGroupField rejects.
 			`does not define the group it belongs to in the manifest`,
 		},
+		// The same rule as for a group directory, as a safety net for build tools
+		// other than elastic-package, which refuses to copy the same icon twice.
+		"bad_built_group_duplicate_icon": {
+			`icon src "/img/logo_group.svg" is listed more than once`,
+		},
 	}
 	for packageName, expectedErrContains := range buildTests {
 		t.Run(packageName+"/"+string(BuildMode), func(t *testing.T) {

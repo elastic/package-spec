@@ -69,3 +69,57 @@ func ValidateGroupFileRequiresGroupField(fsys fspath.FS) specerrors.ValidationEr
 
 	return nil
 }
+
+type groupDefinition struct {
+	Icons []struct {
+		Src string `yaml:"src"`
+	} `yaml:"icons"`
+}
+
+// ValidateUniqueGroupIcons errors when group.yml lists the same icon src more
+// than once.
+//
+// elastic-package copies group.yml and each of its icons into every member
+// package at build time, and refuses to overwrite a file it has already
+// written, so the second entry for a src fails the build of each member. The
+// items do not have to be identical for that to happen, only their src, which
+// is why this is checked here and not with uniqueItems in the schema.
+//
+// It applies to a group directory and to a built package alike, as both carry
+// group.yml at their root. Packages without the file are not touched.
+func ValidateUniqueGroupIcons(fsys fspath.FS) specerrors.ValidationErrors {
+	data, err := fs.ReadFile(fsys, groupDefinitionFile)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return specerrors.ValidationErrors{
+			specerrors.NewStructuredErrorf("file \"%s\" is invalid: failed to read file: %w", fsys.Path(groupDefinitionFile), err),
+		}
+	}
+
+	// A file that does not parse, or whose icons are not a list of objects, is
+	// already reported by the schema validation of group.yml.
+	var group groupDefinition
+	if err := yaml.Unmarshal(data, &group); err != nil {
+		return nil
+	}
+
+	var errs specerrors.ValidationErrors
+	seen := make(map[string]int, len(group.Icons))
+	for _, icon := range group.Icons {
+		// A missing src is reported by the schema.
+		if icon.Src == "" {
+			continue
+		}
+		seen[icon.Src]++
+		// Reported once per src, however many times it is repeated.
+		if seen[icon.Src] == 2 {
+			errs = append(errs, specerrors.NewStructuredErrorf(
+				"file \"%s\" is invalid: icon src \"%s\" is listed more than once",
+				fsys.Path(groupDefinitionFile), icon.Src))
+		}
+	}
+
+	return errs
+}

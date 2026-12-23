@@ -130,10 +130,24 @@ func (s Spec) ValidateGroupDirectory(group *packages.Group) specerrors.Validatio
 			group.Path(), groupNamePattern.String()))
 	}
 
+	// Syntactic validations
 	validator := newValidator(rootSpec, rootFolderOfGroup(group), s.WarningsAsErrors, s.mode)
 	errs = append(errs, validator.Validate()...)
 
+	// Semantic validations
+	errs = append(errs, s.groupRules().validate(group)...)
+
 	return processErrors(errs)
+}
+
+// groupRules returns the semantic rules for a group directory. Unlike the rules
+// of a package, they are not filtered by version, type or mode: a group
+// directory is always validated against the latest version of the spec, in
+// source mode, and has no type.
+func (s Spec) groupRules() validationRules {
+	return validationRules{
+		semantic.ValidateUniqueGroupIcons,
+	}
 }
 
 func substringInSlice(str string, list []string) bool {
@@ -306,6 +320,7 @@ func (s Spec) rules(pkgType string, rootSpec spectypes.ItemSpec) validationRules
 		{fn: semantic.ValidateStreamInputBundled, modes: []Mode{BuildMode},
 			types: []string{"integration"}},
 		{fn: semantic.ValidateGroupFileRequiresGroupField, modes: []Mode{BuildMode}},
+		{fn: semantic.ValidateUniqueGroupIcons, modes: []Mode{BuildMode}},
 		{fn: semantic.ValidateUseOtelSuffix, types: []string{"integration"}},
 	}
 

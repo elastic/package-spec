@@ -57,6 +57,12 @@ func TestValidateGroupDirectory(t *testing.T) {
 				"field icons.2.src: relative path is invalid",
 			},
 		},
+		// Each icon is copied into every member package at build time, so a src
+		// listed twice would be copied twice. The two items differ in title, so
+		// this is checked by a semantic rule, not by the schema.
+		"bad_group_duplicate_icon": {
+			expectedErrContains: []string{`icon src "/img/logo_group.svg" is listed more than once`},
+		},
 		"bad_group_extra_content": {
 			expectedErrContains: []string{"item [README.md] is not allowed in folder"},
 		},
