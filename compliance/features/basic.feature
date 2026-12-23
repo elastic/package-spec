@@ -17,7 +17,7 @@ Feature: Basic package types support
   Scenario: OTel input package can be installed
    Given the "good_input_otel" package is installed
      And a policy is created with "good_input_otel" package, "0.0.1" version, "httpcheckreceiver" template, "httpcheckreceiver" input, "otelcol" input type and dataset "spec.otel_input_test"
-    Then there is an index template "metrics-spec.otel_input_test" with pattern "metrics-spec.otel_input_test.otel-*"
+    Then there is an index template "metrics-spec.otel_input_test.otel" with pattern "metrics-spec.otel_input_test.otel-*"
 
   # This is duplicated from above since time_series index_mode requires spec 3.6.0 and kibana 9.4
   # https://github.com/elastic/package-spec/pull/1066
@@ -26,8 +26,8 @@ Feature: Basic package types support
   Scenario: OTel input package can be installed
    Given the "good_input_otel" package is installed
      And a policy is created with "good_input_otel" package, "0.0.1" version, "httpcheckreceiver" template, "httpcheckreceiver" input, "otelcol" input type and dataset "spec.otel_input_test"
-    Then there is an index template "metrics-spec.otel_input_test" with pattern "metrics-spec.otel_input_test.otel-*"
-     And index template "metrics-spec.otel_input_test" is configured for "time_series index mode"
+    Then there is an index template "metrics-spec.otel_input_test.otel" with pattern "metrics-spec.otel_input_test.otel-*"
+     And index template "metrics-spec.otel_input_test.otel" is configured for "time_series index mode"
 
   @3.3.0
   Scenario: Basic content package can be installed
@@ -50,12 +50,12 @@ Feature: Basic package types support
   Scenario: Integration package with named OTel inputs can be installed
    Given the "good_integration_otel" package is installed
      And a policy is created with "good_integration_otel" package, "0.0.1" version, "otel" template, input effective name "otel_logs", "otel_logs" stream, "otelcol" input type and dataset ""
-    Then there is an index template "logs-good_integration_otel.otel_logs" with pattern "logs-good_integration_otel.otel_logs.otel-*"
+    Then there is an index template "logs-good_integration_otel.otel_logs.otel" with pattern "logs-good_integration_otel.otel_logs.otel-*"
 
   @3.7.0
   Scenario: Integration package with use_otel_suffix installs .otel index pattern
    Given the "good_integration_otel_suffix" package is installed
-    Then there is an index template "logs-good_integration_otel_suffix.logs" with pattern "logs-good_integration_otel_suffix.logs.otel-*"
+    Then there is an index template "logs-good_integration_otel_suffix.logs.otel" with pattern "logs-good_integration_otel_suffix.logs.otel-*"
   
   @3.6.0
   Scenario: OTel input package with profiles type can be installed

@@ -10,8 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/elastic/go-elasticsearch/v9"
 )
@@ -46,6 +48,63 @@ func NewElasticsearchClient() (*Elasticsearch, error) {
 	return &Elasticsearch{
 		client: client,
 	}, nil
+}
+
+// otelIndexTemplateSuffix is the suffix that Fleet adds to the name of the index templates of
+// data streams that use OTel naming, so they don't share templates with ECS data streams that have
+// the same type and dataset.
+const otelIndexTemplateSuffix = ".otel"
+
+// ResolveIndexTemplateName returns the name to use to look up the index template with the given name.
+//
+// Stacks released before Fleet added the ".otel" suffix to the name of the index templates of OTel
+// data streams install them without it. The suite runs against both kinds of stacks, so when a
+// template whose name ends with ".otel" is not found, it falls back to the same name without the
+// suffix. Other names are returned as they are, so the assertions on ECS templates stay strict.
+//
+// TODO: remove the fallback once every stack that the suite runs against installs the suffixed
+// name, otherwise a regression to the old name would go unnoticed. Tracked in
+// https://github.com/elastic/ingest-dev/issues/11110.
+func (es *Elasticsearch) ResolveIndexTemplateName(name string) (string, error) {
+	exists, err := es.indexTemplateExists(name)
+	if err != nil {
+		return "", err
+	}
+	if exists || !strings.HasSuffix(name, otelIndexTemplateSuffix) {
+		return name, nil
+	}
+
+	legacyName := strings.TrimSuffix(name, otelIndexTemplateSuffix)
+	legacyExists, err := es.indexTemplateExists(legacyName)
+	if err != nil {
+		return "", err
+	}
+	if !legacyExists {
+		return name, nil
+	}
+
+	log.Printf("index template %q not found, using %q, as this stack doesn't suffix OTel index templates", name, legacyName)
+	return legacyName, nil
+}
+
+func (es *Elasticsearch) indexTemplateExists(name string) (bool, error) {
+	resp, err := es.client.Indices.ExistsIndexTemplate(
+		name,
+		es.client.Indices.ExistsIndexTemplate.WithContext(context.TODO()),
+	)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return true, nil
+	case http.StatusNotFound:
+		return false, nil
+	default:
+		return false, fmt.Errorf("checking index template %q: HTTP status code %d", name, resp.StatusCode)
+	}
 }
 
 // IndexTemplate looks for an index template.

@@ -36,41 +36,41 @@ Feature: Data stream dataset configuration
     Given the "good_input_otel" package is installed
       And a policy is created with "good_input_otel" package, "0.0.1" version, "httpcheckreceiver" template, "httpcheckreceiver" input, "otelcol" input type and dataset ""
      Then the compiled policy has dataset "httpcheckreceiver" for "otelcol" input type
-      And there is an index template "metrics-httpcheckreceiver" with pattern "metrics-httpcheckreceiver.otel-*"
+      And there is an index template "metrics-httpcheckreceiver.otel" with pattern "metrics-httpcheckreceiver.otel-*"
 
   @3.5.0
   Scenario: Input OTel package dataset can be overridden
     Given the "good_input_otel" package is installed
       And a policy is created with "good_input_otel" package, "0.0.1" version, "httpcheckreceiver" template, "httpcheckreceiver" input, "otelcol" input type and dataset "custom.otel_test"
      Then the compiled policy has dataset "custom.otel_test" for "otelcol" input type
-      And there is an index template "metrics-custom.otel_test" with pattern "metrics-custom.otel_test.otel-*"
+      And there is an index template "metrics-custom.otel_test.otel" with pattern "metrics-custom.otel_test.otel-*"
 
   @3.6.0
   Scenario: Input OTel package with dynamic signal types uses default dataset
     Given the "dataset_input_otel_dynamic" package is installed
       And a policy is created with "dataset_input_otel_dynamic" package, "0.0.1" version, "otel_receiver" template, "otel_receiver" input, "otelcol" input type and dataset ""
      Then the compiled policy has dataset "otel_receiver" for "otelcol" input type
-      And there is an index template "logs-otel_receiver" with pattern "logs-otel_receiver.otel-*"
-      And there is an index template "metrics-otel_receiver" with pattern "metrics-otel_receiver.otel-*"
-      And there is an index template "traces-otel_receiver" with pattern "traces-otel_receiver.otel-*"
+      And there is an index template "logs-otel_receiver.otel" with pattern "logs-otel_receiver.otel-*"
+      And there is an index template "metrics-otel_receiver.otel" with pattern "metrics-otel_receiver.otel-*"
+      And there is an index template "traces-otel_receiver.otel" with pattern "traces-otel_receiver.otel-*"
 
   @3.6.0
   Scenario: Input OTel package with dynamic signal types dataset can be overridden
     Given the "dataset_input_otel_dynamic" package is installed
       And a policy is created with "dataset_input_otel_dynamic" package, "0.0.1" version, "otel_receiver" template, "otel_receiver" input, "otelcol" input type and dataset "custom.dynamic_test"
      Then the compiled policy has dataset "custom.dynamic_test" for "otelcol" input type
-      And there is an index template "logs-custom.dynamic_test" with pattern "logs-custom.dynamic_test.otel-*"
-      And there is an index template "metrics-custom.dynamic_test" with pattern "metrics-custom.dynamic_test.otel-*"
-      And there is an index template "traces-custom.dynamic_test" with pattern "traces-custom.dynamic_test.otel-*"
+      And there is an index template "logs-custom.dynamic_test.otel" with pattern "logs-custom.dynamic_test.otel-*"
+      And there is an index template "metrics-custom.dynamic_test.otel" with pattern "metrics-custom.dynamic_test.otel-*"
+      And there is an index template "traces-custom.dynamic_test.otel" with pattern "traces-custom.dynamic_test.otel-*"
 
   @3.6.0
   Scenario: Input OTel package with dynamic signal types and dataset variable uses developer default
     Given the "dataset_input_otel_dynamic_generic" package is installed
       And a policy is created with "dataset_input_otel_dynamic_generic" package, "0.0.1" version, "otel_receiver" template, "otel_receiver" input, "otelcol" input type and dataset ""
      Then the compiled policy has dataset "generic" for "otelcol" input type
-      And there is an index template "logs-generic" with pattern "logs-generic.otel-*"
-      And there is an index template "metrics-generic" with pattern "metrics-generic.otel-*"
-      And there is an index template "traces-generic" with pattern "traces-generic.otel-*"
+      And there is an index template "logs-generic.otel" with pattern "logs-generic.otel-*"
+      And there is an index template "metrics-generic.otel" with pattern "metrics-generic.otel-*"
+      And there is an index template "traces-generic.otel" with pattern "traces-generic.otel-*"
 
   @3.6.0
   Scenario: Integration OTel package with dataset variable uses default dataset
@@ -78,4 +78,4 @@ Feature: Data stream dataset configuration
       And a policy is created with "dataset_integration_otel" package and "0.0.1" version
      Then the compiled policy has dataset "dataset_integration_otel.metrics" for "otelcol" input type
      # Index template not checked for integration packages: https://github.com/elastic/kibana/issues/160775
-     # Then there is an index template "metrics-dataset_integration_otel.metrics" with pattern "metrics-dataset_integration_otel.metrics.otel-*"
+     # Then there is an index template "metrics-dataset_integration_otel.metrics.otel" with pattern "metrics-dataset_integration_otel.metrics.otel-*"
