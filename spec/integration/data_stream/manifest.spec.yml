@@ -749,7 +749,7 @@ spec:
 
             `unsupported`: marks the data stream as not ready for `logsdb_columnar` even when the package sets
             a default, excluding it from columnar validation (Fleet keeps the package on LogsDB until all of its
-            `type: logs` data streams are ready).
+            `type: logs` data streams without `index_mode` are ready).
 
             Only supported on `type: logs` data streams, and only when `index_mode` is unset; either
             combination is a validation error.

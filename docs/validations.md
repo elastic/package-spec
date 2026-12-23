@@ -330,11 +330,11 @@ errors:
 ```
 
 Other `logsdb_columnar` compatibility checks (such as `copy_to`, `store: true`,
-custom keyword normalizers, `dynamic: false`, `dynamic: runtime`, `enabled: false`,
-mapping-level runtime fields, multi-level `nested` fields, `include_in_parent` /
-`include_in_root`, and undefined or unsortable `index.sort` fields) correspond to
-configurations that Elasticsearch rejects or drops in columnar index modes and cannot
-be excluded.
+custom keyword normalizers, `dynamic: runtime`, mapping-level runtime fields,
+multi-level `nested` fields, `include_in_parent` / `include_in_root`, and undefined or
+unsortable `index.sort` fields) correspond to configurations that Elasticsearch rejects
+in columnar index modes and cannot be excluded. `enabled: false` and `dynamic: false`
+are reported under [SVR00016].
 
 ## SVR00016 - Mapping ignored in columnar index modes
 

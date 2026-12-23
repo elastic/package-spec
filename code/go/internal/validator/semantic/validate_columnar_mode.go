@@ -85,9 +85,9 @@ var columnarSortableTypes = map[string]bool{
 //
 // Errors without a code (invalid logsdb_columnar settings, copy_to, keyword normalizers other
 // than lowercase, mapping-level runtime fields, nested inside nested, include_in_parent or
-// include_in_root on nested, dynamic: false, dynamic: runtime, enabled: false, store: true,
-// invalid index.sort fields)
-// cannot be filtered. An index.sort without @timestamp is reported with its own SVR code.
+// include_in_root on nested, dynamic: runtime, store: true, invalid index.sort fields)
+// cannot be filtered. An index.sort without @timestamp is reported with its own SVR code, and
+// enabled: false or dynamic: false, which Elasticsearch ignores in these modes, with another.
 func ValidateColumnarModeConstraints(fsys fspath.FS) specerrors.ValidationErrors {
 	packageReadiness, err := readPackageColumnarReadiness(fsys)
 	if err != nil {
