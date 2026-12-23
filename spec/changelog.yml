@@ -16,7 +16,7 @@
   changes:
     - description: "Reject a `group.yml` that lists the same icon `src` more than once, in a group directory and in a built package. Each icon is copied into every member package at build time, so a repeated `src` made the build fail."
       type: bugfix
-      link: https://github.com/elastic/package-spec/pull/TBD
+      link: https://github.com/elastic/package-spec/pull/1330
 - version: 3.7.2
   changes:
     - description: Allow `discovery` in integration package manifests, with the same schema as content packages.
