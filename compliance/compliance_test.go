@@ -62,6 +62,11 @@ func indexTemplateHasAFieldWith(indexTemplateName, fieldName, condition string) 
 		return err
 	}
 
+	indexTemplateName, err = es.ResolveIndexTemplateName(indexTemplateName)
+	if err != nil {
+		return err
+	}
+
 	indexTemplate, err := es.SimulateIndexTemplate(indexTemplateName)
 	if err != nil {
 		return err
@@ -214,6 +219,11 @@ func thereIsAnIndexTemplateWithPattern(indexTemplateName, pattern string) error 
 		return err
 	}
 
+	indexTemplateName, err = es.ResolveIndexTemplateName(indexTemplateName)
+	if err != nil {
+		return err
+	}
+
 	indexTemplate, err := es.IndexTemplate(indexTemplateName)
 	if err != nil {
 		return err
@@ -263,6 +273,11 @@ func theTransformHasAliasConfigured(transformID, aliasName string) error {
 
 func indexTemplateIsConfiguredFor(indexTemplateName, option string) error {
 	es, err := NewElasticsearchClient()
+	if err != nil {
+		return err
+	}
+
+	indexTemplateName, err = es.ResolveIndexTemplateName(indexTemplateName)
 	if err != nil {
 		return err
 	}
