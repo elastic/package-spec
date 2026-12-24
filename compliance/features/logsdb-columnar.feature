@@ -1,13 +1,13 @@
 Feature: LogsDB columnar readiness
 
-  @3.8.0
+  @3.7.3
   @skip
   # Pending Fleet support: https://github.com/elastic/kibana/issues/296252
   Scenario: Package-level columnar readiness ignores metrics data streams
    Given the "good_logsdb_columnar_metrics_ignored" package is installed
     Then index template "metrics-good_logsdb_columnar_metrics_ignored.metrics" is configured for "time_series index mode"
 
-  @3.8.0
+  @3.7.3
   @skip
   # Pending Fleet support: https://github.com/elastic/kibana/issues/296252
   Scenario: An unsupported logs stream prevents the package default from enabling columnar mode
@@ -15,7 +15,7 @@ Feature: LogsDB columnar readiness
     Then index template "logs-good_logsdb_columnar_stream_override.logs" is configured for "non-columnar logs"
      And index template "logs-good_logsdb_columnar_stream_override.legacy_logs" is configured for "non-columnar logs"
 
-  @3.8.0
+  @3.7.3
   @skip
   # Pending Fleet support: https://github.com/elastic/kibana/issues/296252
   Scenario: Toggling logsdb_columnar rolls write indices between non-columnar logs and logsdb_columnar

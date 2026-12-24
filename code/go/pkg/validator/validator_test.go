@@ -2088,6 +2088,9 @@ func TestLegacyPreservation_FromPath(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// TestLogsDBColumnarDynamicTemplateStore verifies that the 3.0.0+ JSON Schema forbids
+// setting store in dynamic_templates across regular templates, _embedded_ecs templates,
+// and multi-fields. BuildMode is used because _embedded_ecs keys are build-only.
 func TestLogsDBColumnarDynamicTemplateStore(t *testing.T) {
 	pkg := "good_logsdb_columnar_stream_override"
 	root := filepath.Join(t.TempDir(), pkg)
@@ -2095,15 +2098,26 @@ func TestLogsDBColumnarDynamicTemplateStore(t *testing.T) {
 	manifest := filepath.Join(root, "data_stream", "logs", "manifest.yml")
 	data, err := os.ReadFile(manifest)
 	require.NoError(t, err)
+	require.NotRegexp(t, "(?m)^elasticsearch:", string(data))
 	data = append(data, []byte(`
 elasticsearch:
   index_template:
     mappings:
       dynamic_templates:
-        - _embedded_ecs_test:
+        - strings_as_keyword:
+            match_mapping_type: string
             mapping:
               type: keyword
               store: true
+        - _embedded_ecs-event_original:
+            path_match: event.original
+            mapping:
+              type: keyword
+              store: true
+              fields:
+                text:
+                  type: match_only_text
+                  store: true
 `)...)
 	require.NoError(t, os.WriteFile(manifest, data, 0644))
 
@@ -2112,24 +2126,26 @@ elasticsearch:
 	err = v.ValidateFromPath(root)
 	var errs specerrors.ValidationErrors
 	require.ErrorAs(t, err, &errs)
-	require.Len(t, errs, 1)
-	require.ErrorContains(t, errs[0], "Additional property store is not allowed")
+	require.Len(t, errs, 3)
+	require.ErrorContains(t, err, "dynamic_templates.0.strings_as_keyword.mapping: Additional property store is not allowed")
+	require.ErrorContains(t, err, "dynamic_templates.1._embedded_ecs-event_original.mapping: Additional property store is not allowed")
+	require.ErrorContains(t, err, "dynamic_templates.1._embedded_ecs-event_original.mapping.fields.text: Additional property store is not allowed")
 }
 
-func TestLogsDBColumnarAllFormatVersions(t *testing.T) {
+func TestLogsDBColumnarFormatVersions(t *testing.T) {
 	v, err := New(SourceMode)
 	require.NoError(t, err)
 
 	for _, pkg := range []string{"good_logsdb_columnar_opt_in", "good_logsdb_columnar_stream_override"} {
-		for _, fv := range []string{"3.0.2", "3.1.5", "3.4.0", "3.6.0", "3.7.2", "3.8.0"} {
+		for _, fv := range []string{"3.0.0", "3.0.2", "3.1.5", "3.4.0", "3.6.0", "3.7.2", "3.8.0"} {
 			t.Run(pkg+"_fv_"+fv, func(t *testing.T) {
 				root := filepath.Join(t.TempDir(), pkg)
 				require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", pkg), root))
 				mfPath := filepath.Join(root, "manifest.yml")
 				raw, readErr := os.ReadFile(mfPath)
 				require.NoError(t, readErr)
-				updated := strings.Replace(string(raw), "format_version: 3.8.0", "format_version: "+fv, 1)
-				if fv != "3.8.0" {
+				updated := strings.Replace(string(raw), "format_version: 3.7.2", "format_version: "+fv, 1)
+				if fv != "3.7.2" {
 					require.NotEqual(t, string(raw), updated)
 				}
 				require.NoError(t, os.WriteFile(mfPath, []byte(updated), 0644))
@@ -2138,14 +2154,14 @@ func TestLogsDBColumnarAllFormatVersions(t *testing.T) {
 		}
 	}
 
-	for _, fv := range []string{"3.0.2", "3.4.0"} {
+	for _, fv := range []string{"3.0.0", "3.0.2", "3.4.0"} {
 		t.Run("rejects_columnar_violations_at_fv_"+fv, func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "bad_old_fv")
 			require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", "good_logsdb_columnar_opt_in"), root))
 			mfPath := filepath.Join(root, "manifest.yml")
 			raw, readErr := os.ReadFile(mfPath)
 			require.NoError(t, readErr)
-			require.NoError(t, os.WriteFile(mfPath, []byte(strings.Replace(string(raw), "format_version: 3.8.0", "format_version: "+fv, 1)), 0644))
+			require.NoError(t, os.WriteFile(mfPath, []byte(strings.Replace(string(raw), "format_version: 3.7.2", "format_version: "+fv, 1)), 0644))
 
 			fieldsDir := filepath.Join(root, "data_stream", "logs", "fields")
 			require.NoError(t, os.MkdirAll(fieldsDir, 0755))
@@ -2159,4 +2175,22 @@ func TestLogsDBColumnarAllFormatVersions(t *testing.T) {
 			require.ErrorContains(t, valErr, "enabled: false is ignored in columnar index modes")
 		})
 	}
+
+	t.Run("rejects_logsdb_columnar_before_3.0.0", func(t *testing.T) {
+		root := filepath.Join(t.TempDir(), "fv_2_9_0")
+		require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", "good_logsdb_columnar_stream_override"), root))
+		mfPath := filepath.Join(root, "manifest.yml")
+		raw, readErr := os.ReadFile(mfPath)
+		require.NoError(t, readErr)
+		updated := strings.Replace(string(raw), "format_version: 3.7.2", "format_version: 2.9.0", 1)
+		updated = strings.Replace(updated, "elasticsearch:\n  logsdb_columnar: default", "elasticsearch.logsdb_columnar: default", 1)
+		require.NoError(t, os.WriteFile(mfPath, []byte(updated), 0644))
+
+		valErr := v.ValidateFromPath(root)
+		var errs specerrors.ValidationErrors
+		require.ErrorAs(t, valErr, &errs)
+		require.Len(t, errs, 2)
+		require.ErrorContains(t, errs[0], "field elasticsearch: Additional property logsdb_columnar is not allowed")
+		require.ErrorContains(t, errs[1], "field elasticsearch: Additional property logsdb_columnar is not allowed")
+	})
 }

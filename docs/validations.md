@@ -308,7 +308,7 @@ for v2 templates using a format earlier than 3.7.0.
 
 [SVR00015]: #svr00015---custom-indexsort-without-timestamp
 
-**Applies to all `format_version` values when `elasticsearch.logsdb_columnar` is `opt_in` or `default`.**
+**Applies to `format_version` 3.0.0 and later when `elasticsearch.logsdb_columnar` is `opt_in` or `default`.**
 
 Checks `elasticsearch.index_template.settings.index.sort` in `logs` data streams of
 integration packages whose effective `elasticsearch.logsdb_columnar` readiness is
@@ -340,7 +340,7 @@ are reported under [SVR00016].
 
 [SVR00016]: #svr00016---mapping-ignored-in-columnar-index-modes
 
-**Applies to all `format_version` values when `elasticsearch.logsdb_columnar` is `opt_in` or `default`.**
+**Applies to `format_version` 3.0.0 and later when `elasticsearch.logsdb_columnar` is `opt_in` or `default`.**
 
 Checks the fields and `elasticsearch.index_template.mappings` of `logs` data streams of
 integration packages whose effective `elasticsearch.logsdb_columnar` readiness is `opt_in`
