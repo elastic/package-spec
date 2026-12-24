@@ -293,6 +293,10 @@ spec:
       description: |-
         Index mode to use. Index mode can be used to enable use case specific functionalities.
         This setting must be installed in the composable index template, not in the package component templates.
+        `index_mode` declares a fixed mode the user cannot change (`time_series`). When unset, the Elasticsearch
+        default applies (LogsDB for logs data streams on 9.x and serverless); in integration packages, use
+        `elasticsearch.logsdb_columnar` to offer or default to the columnar mode (ignored by Kibana versions
+        before 9.7.0).
       type: string
       enum:
       - "time_series" # Enables time series data streams https://www.elastic.co/guide/en/elasticsearch/reference/master/tsds.html
@@ -739,6 +743,22 @@ spec:
       properties:
         index_mode:
           $ref: "#/definitions/elasticsearch_index_mode"
+        logsdb_columnar:
+          description: >
+            Overrides the package-level `elasticsearch.logsdb_columnar` for this data stream; see the package
+            manifest for the meaning of `opt_in` and `default`. When absent, the package-level value applies.
+
+            `unsupported`: marks the data stream as not ready for `logsdb_columnar` even when the package sets
+            a default, excluding it from columnar validation (Fleet keeps the package on LogsDB until all of its
+            `type: logs` data streams without `index_mode` are ready).
+
+            Only supported on `type: logs` data streams, and only when `index_mode` is unset; either
+            combination is a validation error. Ignored by Kibana versions before 9.7.0.
+          type: string
+          enum:
+            - opt_in
+            - default
+            - unsupported
         index_template:
           $ref: "#/definitions/elasticsearch_index_template"
         privileges:
@@ -852,6 +872,8 @@ versions:
         path: /definitions/vars/items/allOf/1
   - before: 3.0.0
     patch:
+      - op: remove
+        path: /properties/elasticsearch/properties/logsdb_columnar
       # Stricter validation of elasticsearch settings and mappings.
       - op: remove
         path: /definitions/elasticsearch_index_template/properties/settings/additionalProperties

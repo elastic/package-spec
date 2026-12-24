@@ -1417,6 +1417,121 @@ func TestValidateIngestPipelines(t *testing.T) {
 	}
 }
 
+func TestValidateLogsDBColumnar(t *testing.T) {
+	// Expected errors per package, keyed by the file they are reported against.
+	tests := map[string]map[string][]string{
+		"good_logsdb_columnar_opt_in":          {},
+		"good_logsdb_columnar_stream_override": {},
+		"good_logsdb_columnar_metrics_ignored": {},
+		"bad_logsdb_columnar": {
+			"data_stream/copy_to/fields/base-fields.yml": {
+				`field "short_message": copy_to is not supported in columnar index modes, it prevents synthetic source reconstruction; use an ingest pipeline to copy the value instead`,
+			},
+			"data_stream/normalizer/fields/base-fields.yml": {
+				`field "status": keyword normalizers other than lowercase are not supported in columnar index modes, they prevent synthetic source reconstruction; remove the normalizer or apply the transformation in an ingest pipeline`,
+			},
+			"data_stream/dynamic/fields/base-fields.yml": {
+				`field "metadata": enabled: false is ignored in columnar index modes, which map the object's subfields dynamically; map the expected subfields, use flattened, or drop them in an ingest pipeline (SVR00016)`,
+				`field "extra": dynamic: false is ignored in columnar index modes, which map unmapped subfields dynamically; map open-ended objects as flattened or enumerate their fields (SVR00016)`,
+				`field "computed": dynamic: runtime is not supported in columnar index modes, which have no stored _source to load runtime fields from`,
+			},
+			"data_stream/runtime_field/fields/base-fields.yml": {
+				`field "computed": mapping-level runtime fields are not supported in columnar index modes; compute the field in an ingest pipeline or use a search-request runtime field instead`,
+			},
+			"data_stream/store_true/fields/base-fields.yml": {
+				`field "message": store: true is not supported in columnar index modes, which read every field from doc values`,
+				`field "message.raw": store: true is not supported in columnar index modes, which read every field from doc values`,
+			},
+			"data_stream/nested_in_nested/fields/base-fields.yml": {
+				`field "events.inner" is inside nested field "events": columnar index modes support only a single level of nesting`,
+				`field "attributes.items" is inside nested field "attributes": columnar index modes support only a single level of nesting`,
+				`field "links": include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead`,
+				`field "hops": include_in_parent and include_in_root are not supported in columnar index modes; query the nested fields with a nested query instead`,
+			},
+			"data_stream/index_sort/manifest.yml": {
+				`index.sort field "message": field type is not supported in index.sort (type "text")`,
+				`index.sort field "host.name": index sort fields must be defined in the data stream fields`,
+				`index.sort does not include @timestamp; most queries filter on a time range, so sorting on it keeps time-range pruning effective (SVR00015)`,
+			},
+			"data_stream/index_mode/manifest.yml": {
+				`elasticsearch.index_mode and elasticsearch.logsdb_columnar cannot both be set; logsdb_columnar only applies when index_mode is unset`,
+			},
+			"data_stream/non_logs/manifest.yml": {
+				`elasticsearch.logsdb_columnar is only supported on logs data streams (data stream type is "metrics")`,
+			},
+		},
+	}
+
+	for pkgName, files := range tests {
+		t.Run(pkgName, func(t *testing.T) {
+			t.Parallel()
+			pkgRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", pkgName)
+			var expectedErrMessages []string
+			for file, messages := range files {
+				errPrefix := fmt.Sprintf("file \"%s/%s\" is invalid: ", pkgRootPath, file)
+				for _, message := range messages {
+					expectedErrMessages = append(expectedErrMessages, errPrefix+message)
+				}
+			}
+
+			errs := ValidateFromPath(pkgRootPath)
+			if len(expectedErrMessages) == 0 {
+				require.NoError(t, errs)
+				return
+			}
+			require.Error(t, errs)
+			vErrs, ok := errs.(specerrors.ValidationErrors)
+			require.True(t, ok)
+
+			var errMessages []string
+			for _, vErr := range vErrs {
+				errMessages = append(errMessages, vErr.Error())
+			}
+			assert.ElementsMatch(t, expectedErrMessages, errMessages)
+		})
+	}
+
+	t.Run("SVR00016_can_be_excluded_via_validation_config", func(t *testing.T) {
+		packageRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_logsdb_columnar")
+		errs := ValidateFromPath(packageRootPath)
+		validationErrs, ok := errs.(specerrors.ValidationErrors)
+		require.True(t, ok)
+
+		filter := specerrors.NewFilter(&specerrors.ConfigFilter{
+			Errors: specerrors.Processors{
+				ExcludeChecks: []string{"SVR00016"},
+			},
+		})
+		result, err := filter.Run(validationErrs)
+		require.NoError(t, err)
+		assert.Empty(t, result.UnusedProcessors)
+		require.Error(t, result.Removed)
+		assert.Contains(t, result.Removed.Error(), "(SVR00016)")
+		assert.NotContains(t, result.Processed.Error(), "(SVR00016)")
+		// dynamic: runtime is rejected by Elasticsearch and stays a hard error.
+		assert.Contains(t, result.Processed.Error(), "dynamic: runtime is not supported")
+	})
+
+	t.Run("SVR00015_can_be_excluded_via_validation_config", func(t *testing.T) {
+		packageRootPath := filepath.Join("..", "..", "..", "..", "test", "packages", "bad_logsdb_columnar")
+		errs := ValidateFromPath(packageRootPath)
+		validationErrs, ok := errs.(specerrors.ValidationErrors)
+		require.True(t, ok)
+
+		filter := specerrors.NewFilter(&specerrors.ConfigFilter{
+			Errors: specerrors.Processors{
+				ExcludeChecks: []string{"SVR00015"},
+			},
+		})
+		result, err := filter.Run(validationErrs)
+		require.NoError(t, err)
+		assert.Empty(t, result.UnusedProcessors)
+		require.Error(t, result.Removed)
+		assert.Contains(t, result.Removed.Error(), "(SVR00015)")
+		assert.NotContains(t, result.Processed.Error(), "(SVR00015)")
+	})
+}
+
 func TestValidateWorkflows(t *testing.T) {
 	pkgRootPath := path.Join("..", "..", "..", "..", "test", "packages", "bad_workflow_integration")
 	workflowsPath := path.Join(pkgRootPath, "kibana", "workflow")
@@ -1971,4 +2086,111 @@ func TestLegacyPreservation_FromPath(t *testing.T) {
 	require.NoError(t, err)
 	err = v.ValidateFromPath(pkgPath)
 	require.NoError(t, err)
+}
+
+// TestLogsDBColumnarDynamicTemplateStore verifies that the 3.0.0+ JSON Schema forbids
+// setting store in dynamic_templates across regular templates, _embedded_ecs templates,
+// and multi-fields. BuildMode is used because _embedded_ecs keys are build-only.
+func TestLogsDBColumnarDynamicTemplateStore(t *testing.T) {
+	pkg := "good_logsdb_columnar_stream_override"
+	root := filepath.Join(t.TempDir(), pkg)
+	require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", pkg), root))
+	manifest := filepath.Join(root, "data_stream", "logs", "manifest.yml")
+	data, err := os.ReadFile(manifest)
+	require.NoError(t, err)
+	require.NotRegexp(t, "(?m)^elasticsearch:", string(data))
+	data = append(data, []byte(`
+elasticsearch:
+  index_template:
+    mappings:
+      dynamic_templates:
+        - strings_as_keyword:
+            match_mapping_type: string
+            mapping:
+              type: keyword
+              store: true
+        - _embedded_ecs-event_original:
+            path_match: event.original
+            mapping:
+              type: keyword
+              store: true
+              fields:
+                text:
+                  type: match_only_text
+                  store: true
+`)...)
+	require.NoError(t, os.WriteFile(manifest, data, 0644))
+
+	v, err := New(BuildMode)
+	require.NoError(t, err)
+	err = v.ValidateFromPath(root)
+	var errs specerrors.ValidationErrors
+	require.ErrorAs(t, err, &errs)
+	require.Len(t, errs, 3)
+	require.ErrorContains(t, err, "dynamic_templates.0.strings_as_keyword.mapping: Additional property store is not allowed")
+	require.ErrorContains(t, err, "dynamic_templates.1._embedded_ecs-event_original.mapping: Additional property store is not allowed")
+	require.ErrorContains(t, err, "dynamic_templates.1._embedded_ecs-event_original.mapping.fields.text: Additional property store is not allowed")
+}
+
+func TestLogsDBColumnarFormatVersions(t *testing.T) {
+	v, err := New(SourceMode)
+	require.NoError(t, err)
+
+	for _, pkg := range []string{"good_logsdb_columnar_opt_in", "good_logsdb_columnar_stream_override"} {
+		for _, fv := range []string{"3.0.0", "3.0.2", "3.1.5", "3.4.0", "3.6.0", "3.7.2", "3.8.0"} {
+			t.Run(pkg+"_fv_"+fv, func(t *testing.T) {
+				root := filepath.Join(t.TempDir(), pkg)
+				require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", pkg), root))
+				mfPath := filepath.Join(root, "manifest.yml")
+				raw, readErr := os.ReadFile(mfPath)
+				require.NoError(t, readErr)
+				updated := strings.Replace(string(raw), "format_version: 3.7.2", "format_version: "+fv, 1)
+				if fv != "3.7.2" {
+					require.NotEqual(t, string(raw), updated)
+				}
+				require.NoError(t, os.WriteFile(mfPath, []byte(updated), 0644))
+				require.NoError(t, v.ValidateFromPath(root))
+			})
+		}
+	}
+
+	for _, fv := range []string{"3.0.0", "3.0.2", "3.4.0"} {
+		t.Run("rejects_columnar_violations_at_fv_"+fv, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "bad_old_fv")
+			require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", "good_logsdb_columnar_opt_in"), root))
+			mfPath := filepath.Join(root, "manifest.yml")
+			raw, readErr := os.ReadFile(mfPath)
+			require.NoError(t, readErr)
+			require.NoError(t, os.WriteFile(mfPath, []byte(strings.Replace(string(raw), "format_version: 3.7.2", "format_version: "+fv, 1)), 0644))
+
+			fieldsDir := filepath.Join(root, "data_stream", "logs", "fields")
+			require.NoError(t, os.MkdirAll(fieldsDir, 0755))
+			fieldsPath := filepath.Join(fieldsDir, "fields.yml")
+			fieldsBad := []byte("- name: bad_obj\n  type: object\n  enabled: false\n  description: bad\n")
+			require.NoError(t, os.WriteFile(fieldsPath, fieldsBad, 0644))
+
+			valErr := v.ValidateFromPath(root)
+			var errs specerrors.ValidationErrors
+			require.ErrorAs(t, valErr, &errs)
+			require.ErrorContains(t, valErr, "enabled: false is ignored in columnar index modes")
+		})
+	}
+
+	t.Run("rejects_logsdb_columnar_before_3.0.0", func(t *testing.T) {
+		root := filepath.Join(t.TempDir(), "fv_2_9_0")
+		require.NoError(t, cp.Copy(filepath.Join("..", "..", "..", "..", "test", "packages", "good_logsdb_columnar_stream_override"), root))
+		mfPath := filepath.Join(root, "manifest.yml")
+		raw, readErr := os.ReadFile(mfPath)
+		require.NoError(t, readErr)
+		updated := strings.Replace(string(raw), "format_version: 3.7.2", "format_version: 2.9.0", 1)
+		updated = strings.Replace(updated, "elasticsearch:\n  logsdb_columnar: default", "elasticsearch.logsdb_columnar: default", 1)
+		require.NoError(t, os.WriteFile(mfPath, []byte(updated), 0644))
+
+		valErr := v.ValidateFromPath(root)
+		var errs specerrors.ValidationErrors
+		require.ErrorAs(t, valErr, &errs)
+		require.Len(t, errs, 2)
+		require.ErrorContains(t, errs[0], "field elasticsearch: Additional property logsdb_columnar is not allowed")
+		require.ErrorContains(t, errs[1], "field elasticsearch: Additional property logsdb_columnar is not allowed")
+	})
 }

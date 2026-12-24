@@ -1095,6 +1095,25 @@ spec:
       type: object
       additionalProperties: false
       properties:
+        logsdb_columnar:
+          description: >
+            Readiness of the package's `type: logs` data streams for the `logsdb_columnar` index mode.
+            Absent means not ready.
+
+            `opt_in`: the data streams are compatible with `logsdb_columnar`; Fleet offers the mode once all
+            `type: logs` data streams without `index_mode` in the package are ready (`opt_in` or `default`), and
+            LogsDB stays the default.
+            `default`: new installations use `logsdb_columnar` when all `type: logs` data streams without
+            `index_mode` in the package default to it; the user can switch back. Existing installations keep their
+            current mode.
+
+            A data stream can override this value with `elasticsearch.logsdb_columnar` in its own manifest.
+            The setting is ignored for data streams of other types, only applies when the data stream
+            sets no `index_mode`, and is ignored by Kibana versions before 9.7.0.
+          type: string
+          enum:
+            - opt_in
+            - default
         privileges:
           description: Elasticsearch privilege requirements
           type: object
@@ -1244,6 +1263,8 @@ versions:
         path: "/properties/policy_templates/items/properties/deployment_modes"
   - before: 3.0.0
     patch:
+      - op: remove
+        path: "/properties/elasticsearch/properties/logsdb_columnar"
       - op: replace
         path: "/definitions/owner/required"
         value:

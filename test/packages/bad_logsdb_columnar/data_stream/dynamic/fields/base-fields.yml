@@ -1,0 +1,35 @@
+- name: data_stream.type
+  type: constant_keyword
+  description: Data stream type.
+- name: data_stream.dataset
+  type: constant_keyword
+  description: Data stream dataset.
+- name: data_stream.namespace
+  type: constant_keyword
+  description: Data stream namespace.
+- name: '@timestamp'
+  type: date
+  description: Event timestamp.
+- name: message
+  type: keyword
+  description: Message.
+- name: metadata
+  type: object
+  enabled: false
+  description: Ignored by columnar index modes, which map the subfields dynamically.
+- name: extra
+  type: group
+  dynamic: false
+  description: Ignored by columnar index modes, which map unmapped subfields dynamically.
+  fields:
+    - name: id
+      type: keyword
+      description: Mapped subfield.
+- name: computed
+  type: group
+  dynamic: runtime
+  description: Unmapped subfields become runtime fields, which columnar index modes cannot load.
+  fields:
+    - name: id
+      type: keyword
+      description: Mapped subfield.

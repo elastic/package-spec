@@ -787,6 +787,38 @@ func (k *Kibana) getFullAgentPolicy(agentPolicyID string) (*fullAgentPolicy, err
 	return &response.Item, nil
 }
 
+// setPackageLogsDBColumnar toggles the logsdb_columnar setting of an installed package in Fleet.
+func (k *Kibana) setPackageLogsDBColumnar(packageName string, enabled bool) error {
+	apiPath, err := url.JoinPath(apiInstalledPackagesPath, packageName)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(map[string]bool{"logsdb_columnar": enabled})
+	if err != nil {
+		return err
+	}
+	req, err := k.newRequest(http.MethodPut, apiPath, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+
+	resp, err := k.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		respBody, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return fmt.Errorf("failed to read response body (status: %d)", resp.StatusCode)
+		}
+		return fmt.Errorf("updating logsdb_columnar=%t for package %q failed with status %d, body: %s", enabled, packageName, resp.StatusCode, string(respBody))
+	}
+
+	return nil
+}
+
 func (k *Kibana) newRequest(method string, path string, body io.Reader) (*http.Request, error) {
 	urlPath, err := url.JoinPath(k.Host, path)
 	if err != nil {
